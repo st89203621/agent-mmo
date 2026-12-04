@@ -142,8 +142,17 @@ namespace Lunhui
             knobDisc.raycastTarget=false;
             var joystick=stick.gameObject.AddComponent<MobileJoystick>();joystick.World=App.World;joystick.Thumb=knob;
             AddAction("Attack","attack","sword","普攻",1134,483,86);
-            AddAction("Skill1","skill","diamond",App.State.Career==1?"守势":"花落",1030,420,66);
-            AddAction("Skill2","ultimate","sword","流光",1120,367,66);
+            var warlustCombat=UnityEngine.Object.FindObjectOfType<AdventureCombat>(true);
+            int hudCareer=App.State.Career;
+            string skillLabel=hudCareer==1?"守势":"花落";
+            string ultimateLabel="流光";
+            if (warlustCombat)
+            {
+                skillLabel=warlustCombat.WarlustHudName(hudCareer,false,skillLabel);
+                ultimateLabel=warlustCombat.WarlustHudName(hudCareer,true,ultimateLabel);
+            }
+            AddAction("Skill1","skill","diamond",skillLabel,1030,420,66);
+            AddAction("Skill2","ultimate","sword",ultimateLabel,1120,367,66);
             AddAction("Dodge","dodge","dodge","闪避",1030,518,66);
             AddAction("PetCommand","pet","pet","同心",939,491,66);
             AddAction("Heal","heal","heal","回春",842,518,58);

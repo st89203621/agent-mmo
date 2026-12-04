@@ -248,6 +248,11 @@ namespace Lunhui
                 effects.Skill(state.Career,action,world.HeroGroundPosition,world.HeroGroundPosition);
                 Float(world.HeroPosition,"+" + Mathf.RoundToInt(MaxHealth*.42f),new Color(.5f,1,.72f)); return true;
             }
+            if (action == "skill" || action == "ultimate")
+            {
+                if (WarlustSkillAction(action)) return true;
+                if (action != "skill" || state.Career != 1) return false;
+            }
             if (action == "skill" && state.Career == 1)
             {
                 shieldUntil = clock + 4; health = Mathf.Min(MaxHealth,health+MaxHealth*.12f);
@@ -270,6 +275,8 @@ namespace Lunhui
             if (hitAt > clock) return false;
             cooldowns[action] = clock + (action=="attack"?.52f:action=="ultimate"?8:4.2f);
             float baseDamage = BaseAttack(state);
+            warlustMove = action == "attack" ? WarlustMove.Attack : WarlustMove.Original;
+            pendingRadius = DefaultPendingRadius;
             if (LifeSystem.AttackBuffActive) baseDamage *= 1.2f;
             if (state.Career==0) baseDamage *= 1.2f;
             pendingDamage = baseDamage * (action=="attack"?1:action=="ultimate"?2.5f:1.8f);
@@ -334,16 +341,8 @@ namespace Lunhui
             if (autoQuest) AutoQuestUpdate(dt);
             if (clock-lastDamage>7) health=Mathf.Min(MaxHealth,health+MaxHealth*.035f*dt);
             if (LifeSystem.RegenBuffActive) health=Mathf.Min(MaxHealth, health+MaxHealth*.015f*dt);
-            if (hitAt>0 && clock>=hitAt)
-            {
-                if (pendingTarget!=null && pendingTarget.Alive && Vector3.Distance(world.HeroGroundPosition,pendingTarget.Root.position)<(pendingArea?8:4.1f))
-                {
-                    if(pendingArea) foreach(var enemy in enemies) { if(enemy.Alive && Vector3.Distance(pendingTarget.Root.position,enemy.Root.position)<4.8f)Damage(enemy,pendingDamage,false); }
-                    else Damage(pendingTarget,pendingDamage,false);
-                }
-                hitAt=0;pendingTarget=null;
-            }
-            AcquireTarget();
+            if (hitAt>0 && clock>=hitAt) WarlustResolvePending();
+            AcquireTarget(); WarlustTick(dt);
             selection.gameObject.SetActive(Target!=null);
             if(Target!=null)selection.position=target.Root.position+Vector3.up*.07f;
             foreach(var enemy in enemies)
@@ -374,16 +373,25 @@ namespace Lunhui
                     continue;
                 }
                 Vector3 goal=distance<13 && leash<22?world.HeroGroundPosition:enemy.Spawn;
+                goal=WarlustGoal(enemy,distance,leash,world.HeroGroundPosition,goal);
                 Vector3 travel=goal-enemy.Root.position;travel.y=0;
                 bool approaching=travel.magnitude>(goal==enemy.Spawn?.7f:enemy.Boss?4.5f:1.6f);
+                bool rangedFacing=WarlustKind(enemy)==2 && leash<22f;
                 if(approaching)
                 {
-                    enemy.Root.position=world.ConstrainPosition(enemy.Root.position+travel.normalized*dt*(enemy.Boss?2.3f:2.8f));
-                    enemy.Root.rotation=Quaternion.Slerp(enemy.Root.rotation,Quaternion.LookRotation(enemy.Guardian?-travel.normalized:travel.normalized),dt*8);
+                    float speed=rangedFacing && distance<6f?2.2f:enemy.Boss?2.3f:2.8f;
+                    enemy.Root.position=world.ConstrainPosition(enemy.Root.position+travel.normalized*dt*speed);
+                }
+                if(approaching || rangedFacing)
+                {
+                    Vector3 facing=rangedFacing?world.HeroGroundPosition-enemy.Root.position:travel;
+                    facing.y=0f;
+                    if(facing.sqrMagnitude>.000001f)
+                        enemy.Root.rotation=Quaternion.Slerp(enemy.Root.rotation,Quaternion.LookRotation(enemy.Guardian?-facing:facing),dt*8);
                 }
                 enemy.Beast?.Move(approaching?1:0);enemy.Guardian?.Move(approaching?1:0);
                 enemy.BossArt?.Move(approaching?2.3f:0);
-                if(distance<(enemy.Boss?9:2.6f) && clock>=enemy.Recovery && leash<22)
+                if(distance<(enemy.Boss?9:2.6f) && clock>=enemy.Recovery && leash<22 && !WarlustBlocksMelee(enemy,distance))
                 {
                     if(enemy.Boss)BeginBossAttack(enemy);
                     else
@@ -520,11 +528,15 @@ namespace Lunhui
         }
         private void ReceiveDamage(float damage)
         {
-            if(clock<invulnerableUntil || world.IsDodging){Float(world.HeroPosition,"闪避",new Color(.65f,.9f,1));return;}
+            if(clock<invulnerableUntil || world.IsDodging)
+            {
+                if (WarlustPerfectDodge()) return;
+                Float(world.HeroPosition,"闪避",new Color(.65f,.9f,1));return;
+            }
             if(clock<shieldUntil)damage*=.35f;
             health=Mathf.Max(0,health-damage);lastDamage=clock;
             Float(world.HeroPosition,"-"+Mathf.RoundToInt(damage),new Color(1,.42f,.45f));
-            if(IsDead){reviveAt=clock+4;world.SetMovementDisabled(true);notify("暂歇片刻 · 正在返回花径");}
+            if(IsDead){WarlustCancelPlayerMove();reviveAt=clock+4;world.SetMovementDisabled(true);notify("暂歇片刻 · 正在返回花径");}
         }
         private void Damage(Enemy enemy,float damage,bool pet)
         {
@@ -532,25 +544,42 @@ namespace Lunhui
             // Companion attacks are supplemental damage, not player inputs.
             // They must not restart a combo after its input window has expired.
             float amplifiedDamage=damage;
+            bool finisher=false;
             if (!pet)
             {
                 if (clock >= comboExpire) comboCount=0;
+                int previousCombo=comboCount;
                 comboCount=Mathf.Min(comboCount+1, 30);
                 comboExpire=clock+ComboWindow;
                 amplifiedDamage*=ComboMultiplier;
+                if (online == null)
+                {
+                    finisher=comboCount!=previousCombo && comboCount%5==0;
+                    if (finisher) amplifiedDamage*=1.35f;
+                    amplifiedDamage*=UnityEngine.Random.Range(.94f,1.06f);
+                }
             }
             enemy.Health=Mathf.Max(0,enemy.Health-amplifiedDamage);
+            if (!pet) WarlustOnHit(enemy);
             effects.Impact(enemy.Root.position,pet);
             string damageText=Mathf.RoundToInt(amplifiedDamage).ToString();
             if (!pet && comboCount>=2) damageText += "  x" + ComboMultiplier.ToString("0.00");
-            Float(enemy.Root.position+Vector3.up*(enemy.Boss?3.6f:1.7f),damageText,pet?new Color(.58f,1,.84f):new Color(1,.89f,.55f));
+            if (finisher)
+            {
+                damageText += "  连击终结";
+                effects.Skill(state.Career,"ultimate",world.HeroGroundPosition,enemy.Root.position);
+            }
+            bool critical=online==null && !pet && warlustCriticalText;
+            if (critical) damageText="暴击 " + damageText;
+            Float(enemy.Root.position+Vector3.up*(enemy.Boss?3.6f:1.7f),damageText,critical?warlustGold:pet?new Color(.58f,1,.84f):new Color(1,.89f,.55f));
             if(enemy.Alive)return;
             enemy.Warning.gameObject.SetActive(false);enemy.Respawn=clock+(enemy.Boss?2:35);
             if(enemy.Boss)enemy.BossArt?.Die();else enemy.Root.gameObject.SetActive(false);
             if(currentSubmap==0)state.RealmKills[currentRealm]++;else state.SubmapKills[MapKey]++;
-            state.Coins+=enemy.Boss?400:60;state.Ore+=enemy.Boss?12:2;
+            bool elite=WarlustElite(enemy);
+            state.Coins+=enemy.Boss?400:elite?180:60;state.Ore+=enemy.Boss?12:2;
             if(enemy.Boss){if(currentSubmap==0)state.BossMask|=1<<currentRealm;else state.SubmapBossMask|=1<<MapKey;state.Essence+=8;notify("守卫已安息 · 远处的宝箱可以开启了");}
-            else notify("山灵已净化 · 银两 +60 · 经验 +25");
+            else notify(elite?"精锐山灵已净化 · 银两 +180 · 经验 +25":"山灵已净化 · 银两 +60 · 经验 +25");
             AddExperience(enemy.Boss?160:25);save();
         }
         private void AddExperience(int amount)
@@ -582,6 +611,7 @@ namespace Lunhui
             else enemy.Warning=Ring(content,"Enemy attack area",2.3f,threatMaterial);
             enemy.Warning.gameObject.SetActive(false);
             enemies.Add(enemy);
+            WarlustOnSpawn(enemy,index);
             CreateHealthBar(enemy);
         }
 
