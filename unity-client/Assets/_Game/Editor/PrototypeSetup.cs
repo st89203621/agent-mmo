@@ -24,8 +24,8 @@ namespace Lunhui.Prototype
             AssetDatabase.Refresh();
             EditorSettings.serializationMode = SerializationMode.ForceText;
             PlayerSettings.productName = "轮回online";
-            PlayerSettings.bundleVersion = "0.11.74";
-            PlayerSettings.Android.bundleVersionCode = 96;
+            PlayerSettings.bundleVersion = "0.11.75";
+            PlayerSettings.Android.bundleVersionCode = 97;
             PlayerSettings.Android.forceInternetPermission = true;
             PlayerSettings.companyName = "Lunhui Prototype";
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.lunhui.prototype");

@@ -299,12 +299,12 @@ namespace Lunhui
 
     public sealed class DamageNumber : MonoBehaviour
     {
-        private RectTransform parent;private Camera camera;private Vector3 point;private float age;private Text text;
-        public void Initialize(RectTransform owner,Camera view,Vector3 position){parent=owner;camera=view;point=position;text=GetComponent<Text>();}
+        private RectTransform parent;private Camera viewCamera;private Vector3 point;private float age;private Text text;
+        public void Initialize(RectTransform owner,Camera view,Vector3 position){parent=owner;viewCamera=view;point=position;text=GetComponent<Text>();}
         private void Update()
         {
             age+=Time.deltaTime;if(age>.85f){Destroy(gameObject);return;}
-            Vector3 screen=camera.WorldToScreenPoint(point+Vector3.up*age);
+            Vector3 screen=viewCamera.WorldToScreenPoint(point+Vector3.up*age);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(parent,screen,null,out Vector2 local);
             text.rectTransform.anchoredPosition=local+new Vector2(-90,0);Color color=text.color;color.a=Mathf.Clamp01((.85f-age)*3);text.color=color;
         }
