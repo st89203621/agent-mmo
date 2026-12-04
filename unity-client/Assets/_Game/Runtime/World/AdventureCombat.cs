@@ -112,6 +112,9 @@ namespace Lunhui
         public string QuestDetail => online?.Snapshot != null ? online.Snapshot.QuestDetail : !HasMapEnemies ? "收集散落回忆 · " + RealmMemoryCount() + "/3" :
             "净化本区域 " + Mathf.Min(4, MapKills) + "/4 · 回忆 " + RealmMemoryCount() + "/3\n" +
             (MapBossDefeated ? "守护者已安息 · 前往远处宝箱" : "沿花径前进并挑战守护者");
+        internal bool LifeOffline => online == null;
+        internal int LifeSubmap => currentSubmap;
+
         public string NearbyAction
         {
             get
@@ -120,6 +123,7 @@ namespace Lunhui
                 foreach (var item in landmarks)
                     if (item.Root.gameObject.activeSelf && Vector3.Distance(world.HeroGroundPosition, item.Root.position) < 3.4f)
                         return item.Chest ? "开启旅途宝箱" : "拾取 · " + item.Title;
+                string life = LifeSystem.Instance != null ? LifeSystem.Instance.ContextAction(world.HeroGroundPosition) : ""; if (life.Length > 0) return life;
                 if (world.HeroGroundPosition.z > ExitZ) return "前往 · " + (currentSubmap+1<RealmMapCatalog.Count(currentRealm) ? RealmMapCatalog.Get(currentRealm,currentSubmap+1).Name : RealmMapCatalog.RegionNames[(currentRealm+1)%7]);
                 if (currentRealm == 0 && currentSubmap == 0 && Vector3.Distance(world.HeroGroundPosition, new Vector3(1.9f,.16f,5.1f)) < 5) return "与情花交谈";
                 return "";
@@ -266,6 +270,7 @@ namespace Lunhui
             if (hitAt > clock) return false;
             cooldowns[action] = clock + (action=="attack"?.52f:action=="ultimate"?8:4.2f);
             float baseDamage = BaseAttack(state);
+            if (LifeSystem.AttackBuffActive) baseDamage *= 1.2f;
             if (state.Career==0) baseDamage *= 1.2f;
             pendingDamage = baseDamage * (action=="attack"?1:action=="ultimate"?2.5f:1.8f);
             if (state.Career==2 && UnityEngine.Random.value<.28f) pendingDamage*=1.7f;
@@ -298,6 +303,7 @@ namespace Lunhui
                 }
                 item.Root.gameObject.SetActive(false); save(); return;
             }
+            if (LifeSystem.Instance != null && LifeSystem.Instance.TryInteract(world.HeroGroundPosition)) return;
             if (world.HeroGroundPosition.z>ExitZ)
             { if(currentSubmap+1<RealmMapCatalog.Count(currentRealm))world.SetMap(currentRealm,currentSubmap+1);else world.SetRealm((currentRealm+1)%7); SetRealm(world.RealmIndex); notify("抵达 · " + world.MapName); return; }
             if (currentRealm==0&&currentSubmap==0)
@@ -327,6 +333,7 @@ namespace Lunhui
             if (IsDead) { if(clock>=reviveAt)Revive(); return; }
             if (autoQuest) AutoQuestUpdate(dt);
             if (clock-lastDamage>7) health=Mathf.Min(MaxHealth,health+MaxHealth*.035f*dt);
+            if (LifeSystem.RegenBuffActive) health=Mathf.Min(MaxHealth, health+MaxHealth*.015f*dt);
             if (hitAt>0 && clock>=hitAt)
             {
                 if (pendingTarget!=null && pendingTarget.Alive && Vector3.Distance(world.HeroGroundPosition,pendingTarget.Root.position)<(pendingArea?8:4.1f))

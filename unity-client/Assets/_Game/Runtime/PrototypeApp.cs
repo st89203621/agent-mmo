@@ -52,6 +52,12 @@ namespace Lunhui
             Network.Connect("offline://prototype");
             Combat = gameObject.AddComponent<AdventureCombat>();
             Combat.Bind(World,State,Save,Toast);
+            LifeSystem.Attach(World, Combat, State, Save, Toast);
+            if (LifeSystem.Instance != null)
+            {
+                LifeSystem.Instance.FishingStarted += OpenFishing;
+                LifeSystem.Instance.CookingRequested += OpenCooking;
+            }
             ready = true;
             ApplySettings();
             ShowPage("login");
@@ -155,6 +161,7 @@ namespace Lunhui
             draftMale = State.UseMaleModel;
             World.SetRealm(0);
             Combat.Bind(World,State,Save,Toast);
+            if (LifeSystem.Instance != null) LifeSystem.Instance.Rebind(State, Save, Toast);
             ShowPage(string.IsNullOrEmpty(State.Nickname) || demo ? "character" : "home");
         }
 
@@ -395,6 +402,7 @@ namespace Lunhui
             CloseOnlineDialog();
             CloseServerSettings();
             if(modal){modal.gameObject.SetActive(false);Destroy(modal.gameObject);modal=null;}
+            if (LifeSystem.Instance != null) LifeSystem.Instance.CloseFishing();
             if(appearanceEditing)
             {
                 appearanceEditing=false;World.SetPortraitCloseup(false);World.SetAppearance(State.Appearance);page.gameObject.SetActive(true);

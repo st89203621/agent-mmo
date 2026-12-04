@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Lunhui
@@ -31,6 +32,13 @@ namespace Lunhui
         public int[] SubmapMemories = new int[21];
         public int SubmapBossMask;
         public int SubmapTreasureMask;
+        public int FishStock;
+        public int Herbs;
+        public int CookCount;
+        public List<string> FishSpecies = new List<string>();
+        public int FoodBuff;
+        public float FoodBuffRemaining;
+        public int AchievementClaimed;
         public CharacterAppearance Appearance = new CharacterAppearance();
 
         public static PrototypeState Create(bool demo)
@@ -63,6 +71,23 @@ namespace Lunhui
             if(Appearance==null)Appearance=new CharacterAppearance();
             Appearance.Sanitize();
             Nickname = Nickname ?? "";
+            FishStock = Mathf.Clamp(FishStock, 0, 99);
+            Herbs = Mathf.Max(0, Herbs);
+            CookCount = Mathf.Max(0, CookCount);
+            if (FishSpecies == null) FishSpecies = new List<string>();
+            for (int i = FishSpecies.Count - 1; i >= 0; i--)
+            {
+                string entry = FishSpecies[i];
+                if (string.IsNullOrEmpty(entry) || FishSpecies.IndexOf(entry) < i) FishSpecies.RemoveAt(i);
+            }
+            FoodBuff = FoodBuff >= 1 && FoodBuff <= 3 ? FoodBuff : 0;
+            FoodBuffRemaining = float.IsNaN(FoodBuffRemaining) ? 0f : Mathf.Clamp(FoodBuffRemaining, 0f, 600f);
+            if (FoodBuff == 0 || FoodBuffRemaining <= 0f)
+            {
+                FoodBuff = 0;
+                FoodBuffRemaining = 0f;
+            }
+            AchievementClaimed &= 0xff;
         }
     }
 }

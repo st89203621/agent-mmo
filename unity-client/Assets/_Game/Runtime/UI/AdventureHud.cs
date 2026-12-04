@@ -39,7 +39,10 @@ namespace Lunhui
     public sealed class AdventureHud : MonoBehaviour
     {
         public PrototypeApp App;
-        private Text player,healthText,realm,questTitle,questDetail,targetName,contextText,positionText,comboLabel,autoQuestLabel,chatPreview,chatUnread;
+        private Text player,healthText,realm,questTitle,questDetail,targetName,contextText,positionText,comboLabel,autoQuestLabel,chatPreview,chatUnread,clockLabel,buffLabel;
+        private float nextLifeBuffRead;
+        private int shownLifeBuffType;
+        private int shownLifeBuffSeconds;
         private RectTransform healthFill,experienceFill,targetFill,targetPanel,comboPanel,comboFill;
         private Button contextButton;
         private readonly List<Button> actionButtons=new List<Button>();
@@ -69,9 +72,15 @@ namespace Lunhui
                 roleButton.GetComponent<Image>().color = Color.clear;
             }
             healthText=UiKit.Label(page,"",42,58,270,24,17,UiKit.Paper);
+            buffLabel=UiKit.Label(page,"",42,110,270,18,15,UiKit.Jade);
+            nextLifeBuffRead = 0f;
+            shownLifeBuffType = 0;
+            shownLifeBuffSeconds = 0;
             UiKit.Bar(page,"Health",42,89,264,8,1,new Color32(98,215,178,255));healthFill=(RectTransform)page.Find("Health/Fill");
             UiKit.Bar(page,"Experience",42,103,264,3,0,UiKit.Gold);experienceFill=(RectTransform)page.Find("Experience/Fill");
             realm=UiKit.Label(page,"",392,23,484,42,27,Color.white,TextAnchor.MiddleCenter);
+            UiKit.Panel(page,"ClockShade",878,24,152,40,new Color32(14,29,37,150));
+            clockLabel=UiKit.Label(page,"",884,26,140,36,20,UiKit.Gold,TextAnchor.MiddleRight);
             var connection = UiKit.Label(page,App.ConnectionCaption,442,65,390,27,18,new Color(1,.9f,.9f),TextAnchor.MiddleCenter);
             connection.gameObject.AddComponent<NetworkCaption>().App = App;
             if (App.OnlineMode) UiKit.Button(page,"OnlineAccountProfile","账号角色",844,23,168,44,App.OpenOnlineProfile);
@@ -90,6 +99,7 @@ namespace Lunhui
             autoQuestButtonText=autoButton.GetComponentInChildren<Text>();
             autoQuestLabel=UiKit.Label(page,"",248,307,88,38,16,UiKit.Jade,TextAnchor.MiddleLeft);
             UiKit.IconButton(page,"Album","book","回忆册",254,257,App.OpenMemories,UiKit.Paper,44);
+            UiKit.IconButton(page,"Journal","book","旅途手札",1086,310,App.OpenJournal,UiKit.Gold,48);
             var mapButton=UiKit.Button(page,"WorldMap","",1032,22,218,157,App.OpenWorldMap);
             minimap=UiKit.Rect(mapButton.transform,"TrailMap",9,9,200,117).gameObject.AddComponent<MiniMapGraphic>();
             minimap.World=App.World;minimap.Combat=App.Combat;minimap.raycastTarget=false;
@@ -203,6 +213,26 @@ namespace Lunhui
             healthFill.sizeDelta=new Vector2(264*combat.Health/combat.MaxHealth,8);
             experienceFill.sizeDelta=new Vector2(264*Mathf.Clamp01((float)App.State.Experience/combat.ExperienceRequired),3);
             realm.text=App.World.RealmName;questTitle.text=combat.QuestTitle;questDetail.text=combat.QuestDetail;
+            clockLabel.text = DayNightCycle.Instance != null ? DayNightCycle.Instance.ClockLabel : "";
+            if (buffLabel && Time.unscaledTime >= nextLifeBuffRead)
+            {
+                nextLifeBuffRead = Time.unscaledTime + 0.1f;
+                var buffSource = LifeSystem.Instance;
+                int buffType = buffSource != null ? buffSource.ActiveBuffType : 0;
+                int secondsLeft = buffType != 0 ? Mathf.Max(0, Mathf.CeilToInt(buffSource.BuffRemainingSeconds)) : 0;
+                if (secondsLeft == 0) buffType = 0;
+                if (buffType != shownLifeBuffType || secondsLeft != shownLifeBuffSeconds)
+                {
+                    shownLifeBuffType = buffType;
+                    shownLifeBuffSeconds = secondsLeft;
+                    if (buffType == 0) buffLabel.text = "";
+                    else
+                    {
+                        string buffName = buffType == 1 ? "攻势" : buffType == 2 ? "疾行" : "调息";
+                        buffLabel.text = $"{buffName} · 余 {secondsLeft} 秒";
+                    }
+                }
+            }
             autoQuestLabel.text=combat.IsAutoQuestRunning ? (combat.AutoQuestStatus.Length>9 ? combat.AutoQuestStatus.Substring(0,9)+"…" : combat.AutoQuestStatus) : "";
             if(autoQuestButtonText) autoQuestButtonText.text=combat.IsAutoQuestRunning?"停止自动":"自动任务";
             Rect realmBounds=App.World.CurrentRealmBounds;

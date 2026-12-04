@@ -24,8 +24,8 @@ namespace Lunhui.Prototype
             AssetDatabase.Refresh();
             EditorSettings.serializationMode = SerializationMode.ForceText;
             PlayerSettings.productName = "轮回online";
-            PlayerSettings.bundleVersion = "0.11.75";
-            PlayerSettings.Android.bundleVersionCode = 97;
+            PlayerSettings.bundleVersion = "0.12.0";
+            PlayerSettings.Android.bundleVersionCode = 98;
             PlayerSettings.Android.forceInternetPermission = true;
             PlayerSettings.companyName = "Lunhui Prototype";
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.lunhui.prototype");
@@ -58,7 +58,7 @@ namespace Lunhui.Prototype
             // Runtime-created materials need explicit shader references in native builds.
             var graphics = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]);
             var shaders = graphics.FindProperty("m_AlwaysIncludedShaders");
-            foreach (string shaderName in new[] { "Standard", "Sprites/Default", "Skybox/Procedural", "Unlit/Color", "Lunhui/ParticleGlow", "Lunhui/GuofengDoubleSided" })
+            foreach (string shaderName in new[] { "Standard", "Sprites/Default", "Skybox/Procedural", "Unlit/Color", "Lunhui/ParticleGlow", "Lunhui/GuofengDoubleSided", "Legacy Shaders/Particles/Alpha Blended", "Legacy Shaders/Particles/Additive" })
             {
                 Shader shader = Shader.Find(shaderName);
                 if (!shader) throw new InvalidOperationException("Missing shader: " + shaderName);

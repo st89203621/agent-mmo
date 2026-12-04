@@ -424,6 +424,7 @@ namespace Lunhui
                 sky.SetFloat("_SunSize", 0.026f);
                 RenderSettings.skybox = sky;
             }
+            DayNightCycle.Create(transform);
         }
 
         private void BuildGround()
@@ -879,7 +880,7 @@ namespace Lunhui
             if (motion.sqrMagnitude > 0.001f)
             {
                 facing = motion.normalized;
-                hero.localPosition += motion * dt;
+                hero.localPosition += motion * dt * LifeSystem.WorldSpeedMultiplier;
                 hero.rotation = Quaternion.Slerp(hero.rotation, Quaternion.LookRotation(-facing, Vector3.up), 10 * dt);
             }
             // Scripted motion is consumed once per frame.  The combat system
