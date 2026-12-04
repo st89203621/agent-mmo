@@ -38,7 +38,14 @@ namespace Lunhui
         public List<string> FishSpecies = new List<string>();
         public int FoodBuff;
         public float FoodBuffRemaining;
+        public int FishTotal;
+        public int HerbTotal;
         public int AchievementClaimed;
+        public int DailyDay;
+        public int DailyKind;
+        public int DailyTarget;
+        public int DailyBase;
+        public bool DailyClaimed;
         public CharacterAppearance Appearance = new CharacterAppearance();
 
         public static PrototypeState Create(bool demo)
@@ -88,6 +95,12 @@ namespace Lunhui
                 FoodBuffRemaining = 0f;
             }
             AchievementClaimed &= 0xff;
+            FishTotal = Mathf.Max(0, FishTotal);
+            HerbTotal = Mathf.Max(0, HerbTotal);
+            DailyDay = Mathf.Max(0, DailyDay);
+            DailyKind = Mathf.Clamp(DailyKind, 0, 2);
+            DailyTarget = Mathf.Clamp(DailyTarget, 0, 99);
+            DailyBase = Mathf.Max(0, DailyBase);
         }
     }
 }

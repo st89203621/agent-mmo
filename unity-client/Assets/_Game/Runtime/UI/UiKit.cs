@@ -94,7 +94,8 @@ namespace Lunhui
             button.colors = colors;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(() => click?.Invoke());
-            Panel(rect, "Accent", 14, h - 3, w - 28, 2, primary ? Gold : new Color32(80, 104, 98, 190));
+            var accent = Panel(rect, "Accent", 14, h - 3, w - 28, 2, primary ? Gold : new Color32(80, 104, 98, 190));
+            if (primary) accent.gameObject.AddComponent<AccentPulse>();
             if (!string.IsNullOrEmpty(text)) Label(rect, text, 12, 0, w - 24, h, 23, primary ? Paper : Muted, TextAnchor.MiddleCenter);
             return button;
         }
@@ -132,6 +133,19 @@ namespace Lunhui
         {
             var rect = Panel(parent, name, x, y, w, h, new Color32(12, 24, 25, 220));
             Panel(rect, "Fill", 0, 0, w * Mathf.Clamp01(amount), h, color);
+        }
+    }
+
+    public sealed class AccentPulse : MonoBehaviour
+    {
+        private Graphic graphic;
+        private void Awake() { graphic = GetComponent<Graphic>(); }
+        private void Update()
+        {
+            if (!graphic) return;
+            Color color = graphic.color;
+            color.a = .45f + .35f * (Mathf.Sin(Time.unscaledTime * 3.1f) * .5f + .5f);
+            graphic.color = color;
         }
     }
 

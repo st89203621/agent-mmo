@@ -43,7 +43,46 @@ namespace Lunhui
 
         private PrototypeWorld world;
         private Transform root;
+        public static TownLife Instance { get; private set; }
         private Wanderer[] walkers;
+        private readonly System.Collections.Generic.Dictionary<Transform, (string Name, string Action)> travelerNames =
+            new System.Collections.Generic.Dictionary<Transform, (string Name, string Action)>();
+
+        public static bool FindNearest(Vector3 hero, out string displayName)
+        {
+            return FindNearest(hero, out displayName, out _);
+        }
+
+        internal static bool FindNearest(Vector3 hero, out string displayName, out string action)
+        {
+            displayName = string.Empty;
+            action = string.Empty;
+            var town = Instance;
+            if (town == null || !town.isActiveAndEnabled || town.walkers == null) return false;
+
+            Transform nearest = null;
+            float nearestSquared = 3.2f * 3.2f;
+            foreach (var walker in town.walkers)
+            {
+                var root = walker?.Root;
+                if (root == null || !root.gameObject.activeInHierarchy) continue;
+                float squared = (root.position - hero).sqrMagnitude;
+                if (squared > nearestSquared || (nearest != null && squared == nearestSquared)) continue;
+                nearest = root;
+                nearestSquared = squared;
+            }
+            if (nearest == null) return false;
+
+            if (!town.travelerNames.TryGetValue(nearest, out var entry))
+            {
+                string name = nearest.name.Replace("旅人 · ", "");
+                entry = (name, "交谈 · " + name);
+                town.travelerNames.Add(nearest, entry);
+            }
+            displayName = entry.Name;
+            action = entry.Action;
+            return true;
+        }
         private Camera viewCamera;
 
         public static void Create(PrototypeWorld world)
@@ -52,6 +91,7 @@ namespace Lunhui
             var holder = new GameObject("Town Wanderers");
             holder.transform.SetParent(world.transform, false);
             var life = holder.AddComponent<TownLife>();
+            Instance = life;
             life.world = world;
             life.root = holder.transform;
             life.Build();
@@ -109,6 +149,9 @@ namespace Lunhui
             {
                 var npc = walkers[i];
                 if (npc.Root == null) continue;
+                Vector3 toHero = world.HeroGroundPosition - npc.Root.position;
+                toHero.y = 0f;
+                if (toHero.sqrMagnitude < 6.76f) npc.Wait = Mathf.Max(npc.Wait, .25f);
                 if (npc.Wait > 0f)
                 {
                     npc.Wait -= dt;

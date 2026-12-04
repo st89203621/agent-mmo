@@ -14,6 +14,9 @@ public sealed class ScreenFx : MonoBehaviour
     private static readonly Vector4 Vertical = new Vector4(0f, 1f, 0f, 0f);
     private static ScreenFx active;
     private static float shakeStart, shakeEnd, shakeAmplitude;
+    private static float punchAmplitude, punchStart, punchEnd;
+    private float originalFov;
+    private bool fovApplied;
 
     private Material material;
     private RenderTexture bloomA, bloomB;
@@ -109,6 +112,22 @@ public sealed class ScreenFx : MonoBehaviour
         shakeEnd = Mathf.Max(shakeEnd, now + duration);
     }
 
+    private static float PunchAmount(float now)
+    {
+        if (now >= punchEnd || punchEnd <= punchStart) return 0f;
+        return punchAmplitude * Mathf.Clamp01((punchEnd - now) / (punchEnd - punchStart));
+    }
+
+    public static void Punch(float degrees, float duration)
+    {
+        if (!active || degrees <= 0f || duration <= 0f) return;
+        float now = Time.unscaledTime;
+        float remaining = PunchAmount(now);
+        punchAmplitude = Mathf.Max(remaining, degrees);
+        punchStart = now;
+        punchEnd = Mathf.Max(punchEnd, now + duration);
+    }
+
     private static float CurrentAmplitude(float now)
     {
         if (now >= shakeEnd || shakeEnd <= shakeStart) return 0f;
@@ -129,6 +148,17 @@ public sealed class ScreenFx : MonoBehaviour
         Vector3 offset = cameraTransform.right * Mathf.Sin(phase * 117f + 0.8f)
                        + cameraTransform.up * Mathf.Sin(phase * 151f + 2.1f);
         cameraTransform.position += offset * (0.7071f * amplitude);
+        float punch = PunchAmount(now);
+        if (punch > 0f)
+        {
+            var cam = GetComponent<Camera>();
+            if (cam)
+            {
+                originalFov = cam.fieldOfView;
+                cam.fieldOfView = Mathf.Max(10f, originalFov - punch);
+                fovApplied = true;
+            }
+        }
     }
 
     private void OnPostRender() => RestoreCamera();
@@ -138,6 +168,12 @@ public sealed class ScreenFx : MonoBehaviour
         if (!cameraOffsetApplied) return;
         transform.localPosition = originalLocalPosition;
         cameraOffsetApplied = false;
+        if (fovApplied)
+        {
+            var cam = GetComponent<Camera>();
+            if (cam) cam.fieldOfView = originalFov;
+            fovApplied = false;
+        }
     }
 
     public static void SlowMo(float scale, float realSeconds)
@@ -162,6 +198,7 @@ public sealed class ScreenFx : MonoBehaviour
         {
             active = null;
             shakeAmplitude = shakeStart = shakeEnd = 0f;
+            punchAmplitude = punchStart = punchEnd = 0f;
         }
         if (slowingTime)
         {

@@ -124,6 +124,11 @@ namespace Lunhui
                 foreach (var item in landmarks)
                     if (item.Root.gameObject.activeSelf && Vector3.Distance(world.HeroGroundPosition, item.Root.position) < 3.4f)
                         return item.Chest ? "开启旅途宝箱" : "拾取 · " + item.Title;
+                if (online == null)
+                {
+                    var talk = TownQuestHooks.ContextAction(world.HeroGroundPosition);
+                    if (talk.Length > 0) return talk;
+                }
                 string life = LifeSystem.Instance != null ? LifeSystem.Instance.ContextAction(world.HeroGroundPosition) : ""; if (life.Length > 0) return life;
                 if (world.HeroGroundPosition.z > ExitZ) return "前往 · " + (currentSubmap+1<RealmMapCatalog.Count(currentRealm) ? RealmMapCatalog.Get(currentRealm,currentSubmap+1).Name : RealmMapCatalog.RegionNames[(currentRealm+1)%7]);
                 if (currentRealm == 0 && currentSubmap == 0 && Vector3.Distance(world.HeroGroundPosition, new Vector3(1.9f,.16f,5.1f)) < 5) return "与情花交谈";
@@ -311,6 +316,7 @@ namespace Lunhui
                 }
                 item.Root.gameObject.SetActive(false); save(); return;
             }
+            if (online == null && TownQuestHooks.TryInteract(world.HeroGroundPosition)) return;
             if (LifeSystem.Instance != null && LifeSystem.Instance.TryInteract(world.HeroGroundPosition)) return;
             if (world.HeroGroundPosition.z>ExitZ)
             { if(currentSubmap+1<RealmMapCatalog.Count(currentRealm))world.SetMap(currentRealm,currentSubmap+1);else world.SetRealm((currentRealm+1)%7); SetRealm(world.RealmIndex); notify("抵达 · " + world.MapName); return; }

@@ -60,6 +60,7 @@ namespace Lunhui
                 LifeSystem.Instance.CookingRequested += OpenCooking;
             }
             Combat.EnsureOfflineCombatAudio(transform);
+            TownQuestHooks.OpenDialog = BuildNpcDialog;
             ready = true;
             ApplySettings();
             ShowPage("login");
@@ -487,6 +488,8 @@ namespace Lunhui
     public sealed class PageFadeIn : MonoBehaviour
     {
         private CanvasGroup group;
+        private RectTransform rect;
+        private Vector2 basePosition;
         private float startedAt;
         private static readonly float Duration = .18f;
 
@@ -494,6 +497,9 @@ namespace Lunhui
         {
             if (!group) group = GetComponent<CanvasGroup>();
             if (!group) group = gameObject.AddComponent<CanvasGroup>();
+            if (!rect) rect = (RectTransform)transform;
+            basePosition = rect.anchoredPosition;
+            rect.anchoredPosition = basePosition + new Vector2(0f, -16f);
             group.alpha = 0f;
             startedAt = Time.unscaledTime;
             enabled = true;
@@ -504,6 +510,7 @@ namespace Lunhui
             if (!group) { enabled = false; return; }
             float t = Mathf.Clamp01((Time.unscaledTime - startedAt) / Duration);
             group.alpha = t * t * (3f - 2f * t);
+            if (rect) rect.anchoredPosition = Vector2.Lerp(basePosition + new Vector2(0f, -16f), basePosition, t);
             if (t >= 1f) enabled = false;
         }
     }

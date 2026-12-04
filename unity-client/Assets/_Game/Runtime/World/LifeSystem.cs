@@ -262,6 +262,7 @@ namespace Lunhui
                     plants[plant].SetActive(false);
                     Advance(HerbProgress, state.Herbs);
                     state.Herbs = Mathf.Min(state.Herbs, int.MaxValue - 1) + 1;
+                    if (state.HerbTotal < int.MaxValue) state.HerbTotal++;
                     AddCoins(10);
                     save?.Invoke();
                     notify?.Invoke("采得灵草 · 银两 +10");
@@ -309,6 +310,7 @@ namespace Lunhui
             int coins = rarity == 0 ? 20 : rarity == 1 ? 60 : 150;
             Advance(FishProgress, state.FishStock);
             state.FishStock = Mathf.Min(99, state.FishStock + 1);
+            if (state.FishTotal < int.MaxValue) state.FishTotal++;
             if (!FishKnown(fish.Name)) state.FishSpecies.Add(fish.Name);
             AddCoins(coins);
             string hint = "钓得" + fish.Name + " · 银两 +" + coins;

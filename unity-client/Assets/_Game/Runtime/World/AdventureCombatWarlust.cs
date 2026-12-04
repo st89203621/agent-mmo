@@ -307,6 +307,7 @@ namespace Lunhui
                 ? (career == 0 ? "破军" : career == 1 ? "震岳" : "千刃")
                 : (career == 0 ? "裂空" : career == 1 ? "守势" : "影袭"));
             ScreenFx.Shake(.03f, .10f);
+            ScreenFx.Punch(ultimate ? 7f : 3.5f, .24f);
             if (!ultimate && career == 2)
             {
                 Vector3 forward = focus.Guardian ? -focus.Root.forward : focus.Root.forward;
