@@ -35,6 +35,15 @@ namespace Lunhui
             return rect;
         }
 
+        public static RectTransform Card(Transform parent, string name, float x, float y, float w, float h, Color color)
+        {
+            var rect = Rect(parent, name, x, y, w, h);
+            var graphic = rect.gameObject.AddComponent<RoundedPanelGraphic>();
+            graphic.color = color;
+            graphic.raycastTarget = false;
+            return rect;
+        }
+
         public static Text Label(Transform parent, string text, float x, float y, float w, float h,
             int size = 24, Color? color = null, TextAnchor align = TextAnchor.MiddleLeft)
         {
@@ -72,8 +81,8 @@ namespace Lunhui
         public static Button Button(Transform parent, string name, string text, float x, float y,
             float w, float h, Action click, bool primary = false)
         {
-            var rect = Panel(parent, name, x, y, w, h, primary ? new Color32(47, 97, 80, 245) : new Color32(28, 44, 45, 242));
-            var img = rect.GetComponent<Image>();
+            var rect = Card(parent, name, x, y, w, h, primary ? new Color32(56, 116, 94, 248) : new Color32(30, 47, 48, 245));
+            var img = rect.GetComponent<Graphic>();
             img.raycastTarget = true;
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = img;
@@ -85,7 +94,7 @@ namespace Lunhui
             button.colors = colors;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(() => click?.Invoke());
-            Panel(rect, "Accent", 0, h - 2, w, 2, primary ? Gold : new Color32(80, 104, 98, 190));
+            Panel(rect, "Accent", 14, h - 3, w - 28, 2, primary ? Gold : new Color32(80, 104, 98, 190));
             if (!string.IsNullOrEmpty(text)) Label(rect, text, 12, 0, w - 24, h, 23, primary ? Paper : Muted, TextAnchor.MiddleCenter);
             return button;
         }
@@ -134,6 +143,94 @@ namespace Lunhui
             if (Input.touchCount == 0) GetComponentInParent<PrototypeApp>()?.Hint(Caption);
         }
         public void OnPointerExit(PointerEventData data) => GetComponentInParent<PrototypeApp>()?.Hint("");
+    }
+
+    /// <summary>
+    /// Procedural rounded card: soft vertical sheen plus a thin gold hairline.
+    /// No sprite assets are involved, so it scales cleanly at every DPI.
+    /// </summary>
+    [RequireComponent(typeof(CanvasRenderer))]
+    public sealed class RoundedPanelGraphic : MaskableGraphic
+    {
+        public float Radius = 14f;
+        public float BorderWidth = 1.4f;
+        public Color BorderColor = new Color(.88f, .73f, .44f, .5f);
+        public Color TopTint = new Color(1.12f, 1.12f, 1.1f, 1f);
+        private const int CornerSegments = 6;
+
+        protected override void OnPopulateMesh(VertexHelper vh)
+        {
+            vh.Clear();
+            Rect r = rectTransform.rect;
+            float radius = Mathf.Min(Radius, Mathf.Min(r.width, r.height) * .5f);
+            if (radius < .5f)
+            {
+                Color32 flat = color;
+                int s = vh.currentVertCount;
+                vh.AddVert(new Vector3(r.xMin, r.yMin), flat, Vector2.zero);
+                vh.AddVert(new Vector3(r.xMin, r.yMax), flat, Vector2.zero);
+                vh.AddVert(new Vector3(r.xMax, r.yMax), flat, Vector2.zero);
+                vh.AddVert(new Vector3(r.xMax, r.yMin), flat, Vector2.zero);
+                vh.AddTriangle(s, s + 1, s + 2); vh.AddTriangle(s, s + 2, s + 3);
+                return;
+            }
+
+            var outer = new System.Collections.Generic.List<Vector2>(32);
+            Perimeter(outer, r, radius);
+
+            int center = vh.currentVertCount;
+            vh.AddVert(new Vector3(r.center.x, r.center.y), TintAt(color, .5f), Vector2.zero);
+            int first = vh.currentVertCount;
+            for (int i = 0; i < outer.Count; i++)
+            {
+                float t = Mathf.InverseLerp(r.yMin, r.yMax, outer[i].y);
+                vh.AddVert(new Vector3(outer[i].x, outer[i].y), TintAt(color, t), Vector2.zero);
+                vh.AddTriangle(center, first + i, first + (i + 1) % outer.Count);
+            }
+
+            if (BorderWidth > .05f)
+            {
+                var inner = new System.Collections.Generic.List<Vector2>(32);
+                Perimeter(inner, r, Mathf.Max(1f, radius - BorderWidth));
+                for (int i = 0; i < outer.Count; i++)
+                {
+                    Vector2 a = outer[i];
+                    Vector2 b = inner[i];
+                    Vector2 a2 = outer[(i + 1) % outer.Count];
+                    Vector2 b2 = inner[(i + 1) % inner.Count];
+                    int s = vh.currentVertCount;
+                    vh.AddVert(new Vector3(a.x, a.y), BorderColor, Vector2.zero);
+                    vh.AddVert(new Vector3(a2.x, a2.y), BorderColor, Vector2.zero);
+                    vh.AddVert(new Vector3(b2.x, b2.y), BorderColor, Vector2.zero);
+                    vh.AddVert(new Vector3(b.x, b.y), BorderColor, Vector2.zero);
+                    vh.AddTriangle(s, s + 1, s + 2); vh.AddTriangle(s, s + 2, s + 3);
+                }
+            }
+        }
+
+        private Color32 TintAt(Color baseColor, float t)
+        {
+            Color tinted = Color.Lerp(baseColor, new Color(baseColor.r * TopTint.r, baseColor.g * TopTint.g, baseColor.b * TopTint.b, baseColor.a), t);
+            return tinted;
+        }
+
+        private static void Perimeter(System.Collections.Generic.List<Vector2> points, Rect r, float radius)
+        {
+            float minX = r.xMin + radius, maxX = r.xMax - radius, minY = r.yMin + radius, maxY = r.yMax - radius;
+            AddArc(points, new Vector2(minX, maxY), radius, 180f, 90f);
+            AddArc(points, new Vector2(maxX, maxY), radius, 90f, 0f);
+            AddArc(points, new Vector2(maxX, minY), radius, 0f, -90f);
+            AddArc(points, new Vector2(minX, minY), radius, -90f, -180f);
+        }
+
+        private static void AddArc(System.Collections.Generic.List<Vector2> points, Vector2 center, float radius, float startDegrees, float endDegrees)
+        {
+            for (int i = 0; i <= CornerSegments; i++)
+            {
+                float angle = Mathf.Lerp(startDegrees, endDegrees, i / (float)CornerSegments) * Mathf.Deg2Rad;
+                points.Add(center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius);
+            }
+        }
     }
 
     // Small geometric symbols stay crisp at every Canvas scale without a font glyph dependency.

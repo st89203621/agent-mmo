@@ -38,7 +38,7 @@ namespace Lunhui
             for (int i = 0; i < serverButtons.Length; i++)
             {
                 var button = serverButtons[i];
-                button.GetComponent<Image>().color = i == index ? new Color32(47, 97, 80, 245) : new Color32(28, 44, 45, 242);
+                button.GetComponent<Graphic>().color = i == index ? new Color32(47, 97, 80, 245) : new Color32(28, 44, 45, 242);
                 button.transform.Find("Accent").GetComponent<Image>().color = i == index ? UiKit.Gold : new Color32(80, 104, 98, 190);
                 var label = button.GetComponentInChildren<Text>();
                 if (label) label.color = i == index ? UiKit.Paper : UiKit.Muted;

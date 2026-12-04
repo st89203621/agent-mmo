@@ -43,7 +43,7 @@ namespace Lunhui
                             else
                                 app.RunOnline(async () => { await app.Native.EquipTitle(captured.TitleId); }, "称号已装备");
                         }, size: 40);
-                    action.GetComponent<Image>().color = title.Equipped ? UiKit.Muted : UiKit.Gold;
+                    action.GetComponent<Graphic>().color = title.Equipped ? UiKit.Muted : UiKit.Gold;
                 }
                 else if (Level(app) >= title.RequiredLevel)
                 {

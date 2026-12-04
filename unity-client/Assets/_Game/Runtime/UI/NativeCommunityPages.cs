@@ -120,7 +120,7 @@ namespace Lunhui
             collapsedPreview = UiKit.Label(panel, "", 16, 38, 500, 30, 16, UiKit.Muted);
             collapsedPreview.gameObject.SetActive(false);
             var collapse = UiKit.Button(panel, "ChatCollapse", "收起", 542, 5, 62, 31, ToggleCollapsed);
-            collapse.GetComponent<Image>().color = new Color32(30, 55, 53, 245);
+            collapse.GetComponent<Graphic>().color = new Color32(30, 55, 53, 245);
             unreadText = UiKit.Label(collapse.transform, "", 0, -6, 62, 20, 13, UiKit.Gold, TextAnchor.MiddleCenter);
             unreadText.gameObject.SetActive(false);
         }
@@ -208,7 +208,7 @@ namespace Lunhui
             channelTitle.text = ChannelNames[channel] + "频道";
             for (int i = 0; i < channelButtons.Count; i++)
             {
-                var image = channelButtons[i].GetComponent<Image>();
+                var image = channelButtons[i].GetComponent<Graphic>();
                 image.color = i == channel ? new Color32(60, 111, 89, 255) : new Color32(28, 48, 47, 242);
                 var text = channelButtons[i].GetComponentInChildren<Text>();
                 if (text != null) text.color = i == channel ? UiKit.Paper : UiKit.Muted;

@@ -390,6 +390,7 @@ namespace Lunhui
             sceneCamera.allowHDR = true;
             sceneCamera.allowMSAA = true;
             sceneCamera.depth = -10;
+            ScreenFx.Setup(sceneCamera);
 
             var sunObject = new GameObject("Afternoon Sun", typeof(Light));
             sunObject.transform.SetParent(transform, false);

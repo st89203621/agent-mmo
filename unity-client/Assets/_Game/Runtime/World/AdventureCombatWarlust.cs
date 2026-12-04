@@ -253,6 +253,8 @@ namespace Lunhui
             Vector3 hero = world.HeroGroundPosition;
             notify("完美闪避 · 反击蓄势");
             if (online == null) CombatAudio.PerfectDodge();
+            ScreenFx.SlowMo(.35f, .18f);
+            ScreenFx.Shake(.05f, .18f);
             Float(world.HeroPosition,"完美闪避",new Color(.46f,.94f,.76f));
             effects.Skill(state.Career,"dodge",hero,hero);
             foreach (var enemy in enemies)
@@ -301,6 +303,10 @@ namespace Lunhui
             cooldowns[action] = clock + (ultimate ? 8f : career == 2 ? 5f : 4.2f);
             effects.Skill(career,action,hero,point);
             if (online == null) CombatAudio.Cast();
+            CastBanner?.Invoke(ultimate
+                ? (career == 0 ? "破军" : career == 1 ? "震岳" : "千刃")
+                : (career == 0 ? "裂空" : career == 1 ? "守势" : "影袭"));
+            ScreenFx.Shake(.03f, .10f);
             if (!ultimate && career == 2)
             {
                 Vector3 forward = focus.Guardian ? -focus.Root.forward : focus.Root.forward;

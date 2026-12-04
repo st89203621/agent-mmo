@@ -39,7 +39,7 @@ namespace Lunhui
 
             BlockLifePageInput();
             var mask = CreateLifeMask("FishingMask");
-            var panel = UiKit.Panel(mask, "FishingPanel", 390, 462, 500, 196, LifePanelInk);
+            var panel = UiKit.Card(mask, "FishingPanel", 390, 462, 500, 196, LifePanelInk);
             UiKit.Label(panel, "垂钓", 40, 12, 420, 36, 24, UiKit.Paper);
             var hint = UiKit.Label(panel, life.FishingHint, 40, 54, 420, 40, 20, UiKit.Jade);
             var reel = UiKit.Button(panel, "Reel", "收杆", 40, 120, 200, 56, () =>
@@ -65,7 +65,7 @@ namespace Lunhui
             if (life == null) return;
             BlockLifePageInput();
             var mask = CreateLifeMask("CookingMask");
-            var panel = UiKit.Panel(mask, "CookingPanel", 240, 150, 800, 420, LifePanelInk);
+            var panel = UiKit.Card(mask, "CookingPanel", 240, 150, 800, 420, LifePanelInk);
             UiKit.Label(panel, "灶台 · 烟火", 32, 12, 736, 44, 28, UiKit.Paper);
             BuildLifeRecipeRows(panel, life, 32, 62, 736, OpenCooking);
             UiKit.Button(panel, "Leave", "离开", 300, 352, 200, 52, CloseDialog);

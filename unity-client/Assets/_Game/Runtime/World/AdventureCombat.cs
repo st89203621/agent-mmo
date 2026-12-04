@@ -112,6 +112,7 @@ namespace Lunhui
         public string QuestDetail => online?.Snapshot != null ? online.Snapshot.QuestDetail : !HasMapEnemies ? "收集散落回忆 · " + RealmMemoryCount() + "/3" :
             "净化本区域 " + Mathf.Min(4, MapKills) + "/4 · 回忆 " + RealmMemoryCount() + "/3\n" +
             (MapBossDefeated ? "守护者已安息 · 前往远处宝箱" : "沿花径前进并挑战守护者");
+        public event System.Action<string> CastBanner;
         internal bool LifeOffline => online == null;
         internal int LifeSubmap => currentSubmap;
 
@@ -369,6 +370,7 @@ namespace Lunhui
                             if(enemy.AttackStyle==1)enemy.Root.position=world.ConstrainPosition(enemy.Root.position+enemy.Warning.forward*7);
                         }
                         if(hit)ReceiveDamage(enemy.Boss?MaxHealth*(enemy.Enraged?.28f:.21f):MaxHealth*.09f);
+                        if (hit && enemy.Boss) ScreenFx.Shake(.16f, .22f);
                     }
                     continue;
                 }
@@ -563,6 +565,7 @@ namespace Lunhui
             enemy.Health=Mathf.Max(0,enemy.Health-amplifiedDamage);
             if (!pet) WarlustOnHit(enemy);
             if (online == null) CombatAudio.Hit(enemy.Boss);
+            if (online == null) ScreenFx.Shake(enemy.Boss ? .10f : .035f, .12f);
             effects.Impact(enemy.Root.position,pet);
             string damageText=Mathf.RoundToInt(amplifiedDamage).ToString();
             if (!pet && comboCount>=2) damageText += "  x" + ComboMultiplier.ToString("0.00");

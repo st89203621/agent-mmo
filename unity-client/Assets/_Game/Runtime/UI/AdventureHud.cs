@@ -40,6 +40,43 @@ namespace Lunhui
     {
         public PrototypeApp App;
         private Text player,healthText,realm,questTitle,questDetail,targetName,contextText,positionText,comboLabel,autoQuestLabel,chatPreview,chatUnread,clockLabel,buffLabel;
+        private Text castBanner;
+        private CanvasGroup castBannerFade;
+        private AdventureCombat castBannerSource;
+        private float castBannerUntil, nextCastBannerRefresh;
+
+        private string CareerBanner(bool ultimate)
+        {
+            int career = App != null ? App.State.Career : 0;
+            if (ultimate) return career == 0 ? "破军" : career == 1 ? "震岳" : "千刃";
+            return career == 0 ? "裂空" : career == 1 ? "守势" : "影袭";
+        }
+
+        private void ShowCastBanner(string skillName)
+        {
+            if (!castBanner || !castBannerFade) return;
+            float now = Time.unscaledTime;
+            castBanner.text = skillName;
+            castBannerFade.alpha = 1f;
+            castBannerUntil = now + 1.6f;
+            nextCastBannerRefresh = now + .1f;
+        }
+
+        private void RefreshCastBanner()
+        {
+            if (castBannerUntil == 0f || !castBanner || !castBannerFade) return;
+            float now = Time.unscaledTime;
+            if (now >= castBannerUntil)
+            {
+                castBannerFade.alpha = 0f;
+                castBanner.text = string.Empty;
+                castBannerUntil = 0f;
+                return;
+            }
+            if (now < nextCastBannerRefresh) return;
+            castBannerFade.alpha = Mathf.Clamp01((castBannerUntil - now) / 1.6f);
+            nextCastBannerRefresh = now + .1f;
+        }
         private float nextLifeBuffRead;
         private int shownLifeBuffType;
         private int shownLifeBuffSeconds;
@@ -64,12 +101,12 @@ namespace Lunhui
         {
             var cameraArea=UiKit.Panel(page,"CameraGesture",0,0,1280,632,Color.clear);
             cameraArea.GetComponent<Image>().raycastTarget=true;cameraArea.gameObject.AddComponent<WorldCameraGesture>().World=App.World;
-            UiKit.Panel(page,"PlayerHud",24,22,304,92,new Color32(14,29,37,210));
+            UiKit.Card(page,"PlayerHud",24,22,304,92,new Color32(16,32,40,225));
             player=UiKit.Label(page,"",42,27,275,32,23,UiKit.Paper);
             if (App.OnlineMode)
             {
                 var roleButton = UiKit.Button(page,"OpenPlayerProfile","",24,22,304,92,App.OpenOnlineProfile);
-                roleButton.GetComponent<Image>().color = Color.clear;
+                roleButton.GetComponent<Graphic>().color = Color.clear;
             }
             healthText=UiKit.Label(page,"",42,58,270,24,17,UiKit.Paper);
             buffLabel=UiKit.Label(page,"",42,110,270,18,15,UiKit.Jade);
@@ -79,13 +116,26 @@ namespace Lunhui
             UiKit.Bar(page,"Health",42,89,264,8,1,new Color32(98,215,178,255));healthFill=(RectTransform)page.Find("Health/Fill");
             UiKit.Bar(page,"Experience",42,103,264,3,0,UiKit.Gold);experienceFill=(RectTransform)page.Find("Experience/Fill");
             realm=UiKit.Label(page,"",392,23,484,42,27,Color.white,TextAnchor.MiddleCenter);
+            var staleBanner = page.parent.Find("CastBanner");
+            if (staleBanner) Destroy(staleBanner.gameObject);
+            castBanner = UiKit.Label(page.parent,"",390,60,500,44,32,UiKit.Gold,TextAnchor.MiddleCenter);
+            castBanner.name = "CastBanner";
+            castBanner.raycastTarget = false;
+            castBannerFade = castBanner.gameObject.AddComponent<CanvasGroup>();
+            castBannerFade.alpha = 0f;
+            castBannerFade.interactable = false;
+            castBannerFade.blocksRaycasts = false;
+            castBannerUntil = 0f;
+            if (castBannerSource != null) castBannerSource.CastBanner -= ShowCastBanner;
+            castBannerSource = App.Combat;
+            if (castBannerSource != null) castBannerSource.CastBanner += ShowCastBanner;
             UiKit.Panel(page,"ClockShade",878,24,152,40,new Color32(14,29,37,150));
             clockLabel=UiKit.Label(page,"",884,26,140,36,20,UiKit.Gold,TextAnchor.MiddleRight);
             var connection = UiKit.Label(page,App.ConnectionCaption,442,65,390,27,18,new Color(1,.9f,.9f),TextAnchor.MiddleCenter);
             connection.gameObject.AddComponent<NetworkCaption>().App = App;
             if (App.OnlineMode) UiKit.Button(page,"OnlineAccountProfile","账号角色",844,23,168,44,App.OpenOnlineProfile);
             if (App.OnlineMode) UiKit.IconButton(page,"Inventory","book","行囊",1086,251,App.OpenInventory,null,48);
-            UiKit.Panel(page,"QuestShade",24,132,314,117,new Color32(14,29,37,193));
+            UiKit.Card(page,"QuestShade",24,132,314,117,new Color32(16,32,40,210));
             questTitle=UiKit.Label(page,"",40,141,283,29,21,UiKit.Gold);
             questDetail=UiKit.Label(page,"",40,177,280,59,19,UiKit.Paper,TextAnchor.UpperLeft);
             UiKit.Button(page,"Quest",App.World.RealmIndex==0?"出发 · 晚照枫林":"继续任务",24,257,214,44,()=>
@@ -111,10 +161,10 @@ namespace Lunhui
             UiKit.IconButton(page,"HomeSettings","settings","设置",1198,251,App.OpenSettings,null,48);
             UiKit.IconButton(page,"CustomizeInWorld","guild","容貌",1142,251,App.OpenCustomization,null,48);
             BuildChatShortcut();
-            targetPanel=UiKit.Panel(page,"TargetHud",478,108,324,62,new Color32(24,31,40,200));
+            targetPanel=UiKit.Card(page,"TargetHud",478,108,324,62,new Color32(26,34,44,215));
             targetName=UiKit.Label(targetPanel,"",14,1,296,33,20,UiKit.Paper,TextAnchor.MiddleCenter);
             UiKit.Bar(targetPanel,"TargetHealth",17,45,290,6,1,UiKit.Red);targetFill=(RectTransform)targetPanel.Find("TargetHealth/Fill");
-            comboPanel=UiKit.Panel(page,"ComboHud",818,108,180,62,new Color32(48,31,28,220));
+            comboPanel=UiKit.Card(page,"ComboHud",818,108,180,62,new Color32(52,34,30,228));
             UiKit.Label(comboPanel,"连击",12,4,156,21,16,UiKit.Gold,TextAnchor.MiddleCenter);
             comboLabel=UiKit.Label(comboPanel,"",10,24,160,27,21,Color.white,TextAnchor.MiddleCenter);
             UiKit.Bar(comboPanel,"ComboTime",14,54,152,4,0,new Color32(255,177,88,255));comboFill=(RectTransform)comboPanel.Find("ComboTime/Fill");
@@ -165,7 +215,7 @@ namespace Lunhui
         private void BuildChatShortcut()
         {
             var button = UiKit.Button(page, "ChatShortcut", "", 24, 365, 314, 48, () => App.ShowPage("community"));
-            button.GetComponent<Image>().color = new Color32(13, 30, 30, 226);
+            button.GetComponent<Graphic>().color = new Color32(13, 30, 30, 226);
             UiKit.Rect(button.transform, "ChatMark", 14, 13, 22, 22).gameObject.AddComponent<SymbolGraphic>().Symbol = "chat";
             chatPreview = UiKit.Label(button.transform, "世界频道 · 暂无消息", 48, 0, 222, 48, 17, UiKit.Paper, TextAnchor.MiddleLeft);
             chatUnread = UiKit.Label(button.transform, "", 272, 4, 30, 24, 15, UiKit.Gold, TextAnchor.MiddleCenter);
@@ -197,7 +247,11 @@ namespace Lunhui
             {
                 // Give touch users immediate confirmation while preserving the
                 // existing cooldown and combat validation in TryAction.
-                if (App.Combat.TryAction(key)) MobileFeedback.Action(key);
+                if (App.Combat.TryAction(key))
+                {
+                    MobileFeedback.Action(key);
+                    if (key == "skill" || key == "ultimate") ShowCastBanner(CareerBanner(key == "ultimate"));
+                }
             },key=="attack"?UiKit.Gold:UiKit.Paper,size);
             var timer=UiKit.Label(button.transform,"",0,0,size,size,24,Color.white,TextAnchor.MiddleCenter);
             actionButtons.Add(button);actionTimers.Add(timer);actionKeys.Add(key);actionIcons.Add(button.transform.Find("Icon"));
@@ -206,6 +260,7 @@ namespace Lunhui
         private void Update()
         {
             var combat=App.Combat;
+            RefreshCastBanner();
             // 技能按钮的可用状态保持逐帧刷新，点击响应不受文字节流影响。
             for(int i=0;i<actionKeys.Count;i++)
             {
@@ -270,7 +325,14 @@ namespace Lunhui
             var label=UiKit.Label(page,value,0,0,180,38,29,color,TextAnchor.MiddleCenter);
             label.gameObject.AddComponent<DamageNumber>().Initialize(page,App.World.WorldCamera,position);
         }
-        private void OnDestroy(){if(App&&App.Combat)App.Combat.FloatingText-=ShowFloating;if(App?.Native!=null)App.Native.Changed-=RefreshChatShortcut;}
+        private void OnDestroy()
+        {
+            if (castBannerSource != null) castBannerSource.CastBanner -= ShowCastBanner;
+            castBannerSource = null;
+            DestroyHudContent();
+        }
+
+        private void DestroyHudContent(){if(App&&App.Combat)App.Combat.FloatingText-=ShowFloating;if(App?.Native!=null)App.Native.Changed-=RefreshChatShortcut;}
     }
 
     /// <summary>

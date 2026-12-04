@@ -48,6 +48,7 @@ namespace Lunhui
             if (!FindObjectOfType<EventSystem>()) new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             BuildCanvas();
             World = PrototypeWorld.Create();
+            TownLife.Create(World);
             Network = new OfflineGameNetworkSession();
             Network.Connect("offline://prototype");
             Combat = gameObject.AddComponent<AdventureCombat>();
@@ -128,6 +129,9 @@ namespace Lunhui
                 case "settings": Shell("设置"); Settings(); break;
             }
             if (name != "login" && name != "character") Navigation();
+            var pageFade = page.gameObject.GetComponent<PageFadeIn>();
+            if (!pageFade) pageFade = page.gameObject.AddComponent<PageFadeIn>();
+            pageFade.Restart();
             toastRoot = UiKit.Panel(stage, "Toast", name=="home"?400:360, name=="home"?182:575, name=="home"?480:560, 48, new Color32(10,25,23,248));
             toastText = UiKit.Label(toastRoot, "", 18, 0, name=="home"?444:524, 48, 22, UiKit.Gold, TextAnchor.MiddleCenter);
             toastRoot.gameObject.SetActive(false);
@@ -478,6 +482,30 @@ namespace Lunhui
         private void OnDisable()=>ResetInput();
         private void OnApplicationPause(bool pause){if(pause)ResetInput();}
         private void OnApplicationFocus(bool focus){if(!focus)ResetInput();}
+    }
+
+    public sealed class PageFadeIn : MonoBehaviour
+    {
+        private CanvasGroup group;
+        private float startedAt;
+        private static readonly float Duration = .18f;
+
+        public void Restart()
+        {
+            if (!group) group = GetComponent<CanvasGroup>();
+            if (!group) group = gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            startedAt = Time.unscaledTime;
+            enabled = true;
+        }
+
+        private void Update()
+        {
+            if (!group) { enabled = false; return; }
+            float t = Mathf.Clamp01((Time.unscaledTime - startedAt) / Duration);
+            group.alpha = t * t * (3f - 2f * t);
+            if (t >= 1f) enabled = false;
+        }
     }
 }
 
