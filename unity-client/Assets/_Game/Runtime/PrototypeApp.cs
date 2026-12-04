@@ -58,6 +58,7 @@ namespace Lunhui
                 LifeSystem.Instance.FishingStarted += OpenFishing;
                 LifeSystem.Instance.CookingRequested += OpenCooking;
             }
+            Combat.EnsureOfflineCombatAudio(transform);
             ready = true;
             ApplySettings();
             ShowPage("login");

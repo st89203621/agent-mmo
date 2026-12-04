@@ -17,9 +17,9 @@ namespace Lunhui
             public bool DashFrame;
         }
 
-        private static readonly int[] waterKinds = { 2, 0, 2, 1, 2 };
-        private static readonly int[] armyKinds = { 1, 0, 1, 2, 1 };
-        private static readonly int[] otherKinds = { 0, 1, 2, 0, 1 };
+        private static readonly int[] waterKinds = { 2, 3, 0, 2, 4 };
+        private static readonly int[] armyKinds = { 1, 4, 1, 2, 3 };
+        private static readonly int[] otherKinds = { 0, 3, 2, 4, 1 };
         private readonly Dictionary<Enemy,int> warlustKinds = new Dictionary<Enemy,int>();
         private readonly Dictionary<Enemy,WarlustEnemyState> warlustStates = new Dictionary<Enemy,WarlustEnemyState>();
         private readonly List<WarlustEnemyState> warlustActors = new List<WarlustEnemyState>();
@@ -98,6 +98,7 @@ namespace Lunhui
                     renderer.SetPropertyBlock(block);
                 }
             }
+            if (online == null && spawningSummon) warlustKinds[enemy] = kind = 0;
             if (kind == 1) actor.Strip = WarlustPrimitive(enemy,true);
             if (kind == 2) actor.Bolt = WarlustPrimitive(enemy,false);
         }
@@ -105,6 +106,7 @@ namespace Lunhui
         private void WarlustResetEncounter()
         {
             if (online != null) return;
+            SummonReset();
             foreach (var actor in warlustActors)
             {
                 if (actor.Strip) Destroy(actor.Strip.gameObject);
@@ -130,6 +132,7 @@ namespace Lunhui
         private void WarlustTick(float dt)
         {
             if (online != null) return;
+            SummonTick(dt);
             Vector3 hero = world.HeroGroundPosition;
             foreach (var actor in warlustActors)
             {
@@ -227,7 +230,7 @@ namespace Lunhui
         {
             if (online != null) return defaultGoal;
             if (warlustStates.TryGetValue(enemy,out var actor) && actor.DashFrame) return enemy.Root.position;
-            if (WarlustKind(enemy) != 2 || leash >= 22f) return defaultGoal;
+            if (!(WarlustKind(enemy) is 2 or 3) || leash >= 22f) return defaultGoal;
             if (distance > 13f) return heroPos;
             if (distance >= 6f) return enemy.Root.position;
             Vector3 away = enemy.Root.position - heroPos;
@@ -239,7 +242,7 @@ namespace Lunhui
         private bool WarlustBlocksMelee(Enemy enemy,float distance)
         {
             if (online != null) return false;
-            return WarlustKind(enemy) == 2 || (warlustStates.TryGetValue(enemy,out var actor) && actor.DashFrame);
+            return (WarlustKind(enemy) is 2 or 3) || (warlustStates.TryGetValue(enemy,out var actor) && actor.DashFrame);
         }
 
         private bool WarlustPerfectDodge()
@@ -249,6 +252,7 @@ namespace Lunhui
             counterUntil = clock + 3f;
             Vector3 hero = world.HeroGroundPosition;
             notify("完美闪避 · 反击蓄势");
+            if (online == null) CombatAudio.PerfectDodge();
             Float(world.HeroPosition,"完美闪避",new Color(.46f,.94f,.76f));
             effects.Skill(state.Career,"dodge",hero,hero);
             foreach (var enemy in enemies)
@@ -296,6 +300,7 @@ namespace Lunhui
             if (career == 0) power *= 1.2f;
             cooldowns[action] = clock + (ultimate ? 8f : career == 2 ? 5f : 4.2f);
             effects.Skill(career,action,hero,point);
+            if (online == null) CombatAudio.Cast();
             if (!ultimate && career == 2)
             {
                 Vector3 forward = focus.Guardian ? -focus.Root.forward : focus.Root.forward;

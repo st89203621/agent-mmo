@@ -559,8 +559,10 @@ namespace Lunhui
                     amplifiedDamage*=UnityEngine.Random.Range(.94f,1.06f);
                 }
             }
+            amplifiedDamage=WarlustAbsorbShield(enemy,amplifiedDamage);
             enemy.Health=Mathf.Max(0,enemy.Health-amplifiedDamage);
             if (!pet) WarlustOnHit(enemy);
+            if (online == null) CombatAudio.Hit(enemy.Boss);
             effects.Impact(enemy.Root.position,pet);
             string damageText=Mathf.RoundToInt(amplifiedDamage).ToString();
             if (!pet && comboCount>=2) damageText += "  x" + ComboMultiplier.ToString("0.00");
@@ -575,18 +577,26 @@ namespace Lunhui
             if(enemy.Alive)return;
             enemy.Warning.gameObject.SetActive(false);enemy.Respawn=clock+(enemy.Boss?2:35);
             if(enemy.Boss)enemy.BossArt?.Die();else enemy.Root.gameObject.SetActive(false);
-            if(currentSubmap==0)state.RealmKills[currentRealm]++;else state.SubmapKills[MapKey]++;
             bool elite=WarlustElite(enemy);
-            state.Coins+=enemy.Boss?400:elite?180:60;state.Ore+=enemy.Boss?12:2;
+            bool summon=WarlustIsSummon(enemy);
+            if(!summon)
+            {
+                if(currentSubmap==0)state.RealmKills[currentRealm]++;else state.SubmapKills[MapKey]++;
+                state.Coins+=enemy.Boss?400:elite?180:60;state.Ore+=enemy.Boss?12:2;
+            }
+            else enemy.Respawn=float.PositiveInfinity;
             if(enemy.Boss){if(currentSubmap==0)state.BossMask|=1<<currentRealm;else state.SubmapBossMask|=1<<MapKey;state.Essence+=8;notify("守卫已安息 · 远处的宝箱可以开启了");}
-            else notify(elite?"精锐山灵已净化 · 银两 +180 · 经验 +25":"山灵已净化 · 银两 +60 · 经验 +25");
-            AddExperience(enemy.Boss?160:25);save();
+            else notify(summon?"小鬼消散":elite?"精锐山灵已净化 · 银两 +180 · 经验 +25":"山灵已净化 · 银两 +60 · 经验 +25");
+            AddExperience(enemy.Boss?160:summon?5:25);save();
         }
         private void AddExperience(int amount)
         {
             state.Experience+=amount;
             while(state.Level<120 && state.Experience>=ExperienceRequired)
-            {state.Experience-=ExperienceRequired;state.Level++;health=MaxHealth;notify("境界提升 · 等级 "+state.Level);}
+            {
+                state.Experience-=ExperienceRequired;state.Level++;health=MaxHealth;notify("境界提升 · 等级 "+state.Level);
+                if (online == null) CombatAudio.LevelUp();
+            }
         }
         private int RealmMemoryCount()
         {int mask=currentSubmap==0?state.MemoryMask>>(Mathf.Max(0,currentRealm)*3):state.SubmapMemories[MapKey];int count=0;for(int i=0;i<3;i++)if((mask&(1<<i))!=0)count++;return count;}
@@ -685,7 +695,7 @@ namespace Lunhui
             enemy.CastName=enemy.Theme==5?(enemy.AttackStyle==0?"流星火雨":"烈焰吐息"):moves[enemy.AttackStyle];
             Vector3 direction=world.HeroGroundPosition-enemy.Root.position;direction.y=0;if(direction.sqrMagnitude<.01f)direction=Vector3.forward;direction.Normalize();
             enemy.StrikeCenter=enemy.AttackStyle==0?world.HeroGroundPosition:enemy.Root.position;
-            enemy.Windup=enemy.Enraged ? .95f : 1.45f;
+            enemy.Windup=(enemy.Enraged ? .95f : 1.45f)*WarlustBossWindupScale(enemy);
             enemy.Root.rotation=Quaternion.LookRotation(direction);
             enemy.Telegraph.Configure(enemy.AttackStyle,enemy.AttackStyle==1?9:enemy.Theme==5?8:6.5f,enemy.StrikeCenter,direction);
             enemy.BossArt?.Attack(enemy.AttackCycle);
