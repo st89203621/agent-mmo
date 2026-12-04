@@ -1,0 +1,194 @@
+<section id="lunhui-mobile-review" aria-label="轮回online 手机原型设计">
+  <style>
+    #lunhui-mobile-review { color: var(--foreground); }
+    #lunhui-mobile-review .lr-head { display:flex; flex-wrap:wrap; gap:12px; align-items:baseline; justify-content:space-between; margin-bottom:16px; }
+    #lunhui-mobile-review .lr-head h2 { margin:0; }
+    #lunhui-mobile-review .lr-content { padding-top:18px; }
+    #lunhui-mobile-review .lr-controls { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:12px; }
+    #lunhui-mobile-review .lr-controls label { flex:1 1 180px; }
+    #lunhui-mobile-review .lr-map { display:block; width:100%; height:310px; }
+    #lunhui-mobile-review .lr-detail { margin-top:12px; }
+    #lunhui-mobile-review .lr-detail p { margin:8px 0; }
+    #lunhui-mobile-review .lr-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:14px; }
+    #lunhui-mobile-review .lr-steps > div { padding-top:10px; border-top:1px solid var(--border); min-width:0; }
+    #lunhui-mobile-review .lr-steps p { margin:5px 0; }
+    #lunhui-mobile-review .lr-key { font-weight:500; }
+    #lunhui-mobile-review .lr-diagram text { fill:var(--foreground); font:inherit; }
+    #lunhui-mobile-review .lr-diagram .lr-caption { fill:var(--muted-foreground); }
+    #lunhui-mobile-review .lr-phone { margin-top:14px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr); grid-template-rows:auto minmax(80px,1fr) auto; gap:10px; min-height:300px; background:var(--muted); padding:14px; }
+    #lunhui-mobile-review .lr-phone > div { min-width:0; }
+    #lunhui-mobile-review .lr-phone p { margin:4px 0; }
+    #lunhui-mobile-review .lr-phone .lr-middle { grid-column:1 / -1; display:flex; align-items:center; justify-content:center; text-align:center; }
+    #lunhui-mobile-review .lr-phone .lr-bottom-left { align-self:end; }
+    #lunhui-mobile-review .lr-phone .lr-bottom-center { align-self:end; text-align:center; }
+    #lunhui-mobile-review .lr-phone .lr-bottom-right { align-self:end; text-align:right; }
+    #lunhui-mobile-review .lr-safe { text-align:right; }
+    #lunhui-mobile-review .lr-joystick { display:grid; place-items:center; width:62px; height:62px; border:1px solid var(--border); border-radius:50%; }
+    #lunhui-mobile-review .lr-joystick span { display:block; width:26px; height:26px; border-radius:50%; background:var(--foreground); opacity:0.25; }
+    #lunhui-mobile-review [hidden] { display:none !important; }
+    @media(max-width:480px) { #lunhui-mobile-review .lr-steps { grid-template-columns:1fr; gap:6px; } #lunhui-mobile-review .lr-phone { gap:8px; padding:10px; } }
+  </style>
+  <div class="lr-head"><h2>轮回online</h2><span class="text-small text-muted">手机原生 · 原型结构</span></div>
+  <div class="nav nav-pills" role="tablist" aria-label="原型设计视图">
+    <button type="button" class="nav-link active" id="lr-tab-mountain" role="tab" aria-selected="true" aria-controls="lr-mountain">六宝山</button>
+    <button type="button" class="nav-link" id="lr-tab-class" role="tab" aria-selected="false" aria-controls="lr-class">三职业</button>
+    <button type="button" class="nav-link" id="lr-tab-growth" role="tab" aria-selected="false" aria-controls="lr-growth">成长路径</button>
+    <button type="button" class="nav-link" id="lr-tab-mobile" role="tab" aria-selected="false" aria-controls="lr-mobile">手机布局</button>
+  </div>
+
+  <div id="lr-mountain" class="lr-content" role="tabpanel" aria-labelledby="lr-tab-mountain">
+    <label class="form-label" for="lr-mountain-choice">宝山活动</label>
+    <select id="lr-mountain-choice" class="form-select">
+      <option value="wen">文宝山 · 首轮可玩样板</option>
+      <option value="zhi">智宝山 · 题碑试炼</option>
+      <option value="zhen">珍宝山 · 护法据点</option>
+      <option value="cang">藏宝山 · 盟会攻守</option>
+      <option value="long">龙宝山 · 协作屠龙</option>
+      <option value="pirate">海盗宝山 · 组图寻宝</option>
+    </select>
+    <svg id="lr-route" class="lr-map lr-diagram" role="img" aria-label="文宝山两条路线汇合到守卫战的关卡示意"></svg>
+    <div class="lr-detail" aria-live="polite">
+      <span class="lr-key" id="lr-mountain-title">文宝山 · 8 至 12 分钟</span>
+      <p id="lr-mountain-detail">四人选路、识别线索、破解机关，合力击败山门守卫。</p>
+      <span class="text-small text-muted" id="lr-mountain-reward">个人材料 + 盟会积分；路线不同，补给与挑战不同。</span>
+    </div>
+  </div>
+
+  <div id="lr-class" class="lr-content" role="tabpanel" aria-labelledby="lr-tab-class" hidden>
+    <label class="form-label" for="lr-class-choice">职业</label>
+    <select id="lr-class-choice" class="form-select">
+      <option value="attack">无坚不摧 · 攻</option>
+      <option value="defense">金刚护体 · 防</option>
+      <option value="agility">行动敏捷 · 敏</option>
+    </select>
+    <svg id="lr-combat" class="lr-map lr-diagram" role="img" aria-label="三职业战斗位置与作用示意"></svg>
+    <div class="lr-detail" aria-live="polite">
+      <span class="lr-key" id="lr-class-title">抓住破防窗口</span>
+      <p id="lr-class-detail">队友创造机会，长刃集中爆发；蓄势期间需要选择站位。</p>
+    </div>
+    <div class="lr-steps">
+      <div><span class="text-small text-muted">技能一</span><p id="lr-skill-one">破阵斩 · 扇形破防</p></div>
+      <div><span class="text-small text-muted">技能二</span><p id="lr-skill-two">蓄势 · 强化下一击</p></div>
+      <div><span class="text-small text-muted">取舍</span><p id="lr-class-tradeoff">爆发强，防护较弱</p></div>
+    </div>
+  </div>
+
+  <div id="lr-growth" class="lr-content" role="tabpanel" aria-labelledby="lr-tab-growth" hidden>
+    <label class="form-label" for="lr-growth-choice">成长目标</label>
+    <select id="lr-growth-choice" class="form-select">
+      <option value="pet">25 级 · 宠物领养</option>
+      <option value="quality">35 级 · 装备加品</option>
+      <option value="forge">42 级 · 首套打造</option>
+      <option value="enchant">65 级 · 装备附魔</option>
+      <option value="rebirth">二转 90 · 高阶打造</option>
+    </select>
+    <div class="lr-detail" aria-live="polite">
+      <p class="lr-key" id="lr-growth-title">从临时伙伴到自己的宝宝</p>
+      <p id="lr-growth-detail">情花的教学伙伴提前展示协作，25 级领养后再开启永久培养。</p>
+    </div>
+    <div class="lr-steps">
+      <div><span class="text-small text-muted">获得</span><p id="lr-growth-source">领养与捕捉</p></div>
+      <div><span class="text-small text-muted">投入</span><p id="lr-growth-invest">资质、进化、魂魄鼎</p></div>
+      <div><span class="text-small text-muted">回到玩法</span><p id="lr-growth-use">出战、探索、宝山协作</p></div>
+    </div>
+    <hr>
+    <p class="text-small text-muted">等级取自原版参考；重制节奏待试玩。系统演示使用独立 65 级测试角色。</p>
+  </div>
+
+  <div id="lr-mobile" class="lr-content" role="tabpanel" aria-labelledby="lr-tab-mobile" hidden>
+    <div class="lr-controls">
+      <label class="form-label" for="lr-context">场景状态<select id="lr-context" class="form-select"><option value="explore">野外探索</option><option value="battle">宝山战斗</option><option value="rescue">队友倒地</option></select></label>
+      <label class="form-label" for="lr-hand">操作布局<select id="lr-hand" class="form-select"><option value="right">右侧技能</option><option value="left">左侧技能</option></select></label>
+    </div>
+    <div class="lr-phone" role="img" aria-label="横屏手机 HUD 功能分区示意，不是实机画面">
+      <div><span class="lr-key">生命 · 内力</span><p class="text-small">队伍简栏</p></div>
+      <div style="text-align:center"><span id="lr-target">情花</span></div>
+      <div class="lr-safe"><span class="lr-key" id="lr-zone">极北大陆</span><p class="text-small" id="lr-objective">寻找遗迹入口</p></div>
+      <div class="lr-middle"><div><span class="lr-key" id="lr-world-state">角色 · 宝宝 · 环境交互</span><p class="text-small" id="lr-world-feedback">第三人称相机</p></div></div>
+      <div class="lr-bottom-left" id="lr-move-zone"><div class="lr-joystick" aria-hidden="true"><span></span></div><p class="text-small">移动 · 聊天折叠</p></div>
+      <div class="lr-bottom-center"><span id="lr-interact">交互</span></div>
+      <div class="lr-bottom-right" id="lr-action-zone"><p class="lr-key">普攻 · 闪避</p><p class="text-small">技能一 · 技能二</p><p class="text-small">宝宝指令</p></div>
+    </div>
+    <p class="text-small text-muted">功能分区示意，非最终 UI 或 Unity 实机画面。正式控件按安全区与真机触达范围设计。</p>
+  </div>
+
+  <script>
+  (() => {
+    const root = document.getElementById('lunhui-mobile-review');
+    const el = id => root.querySelector('#' + id);
+    const write = (id, value) => { el(id).textContent = value; };
+    const mountains = {
+      wen: ['文宝山 · 8 至 12 分钟','四人选路、识别线索、破解机关，合力击败山门守卫。','个人材料 + 盟会积分；路线不同，补给与挑战不同。',['入口线索','安全补给','精英岔路','合作机关','山门守卫']],
+      zhi: ['智宝山 · 后续活动','通过题碑和分岔门作出选择，以有效答题为盟会争取积分。','个人基础奖励 + 盟会积分；占领采集有周期和上限。',['题碑入口','知识判断','观察判断','汇总积分','采集资格']],
+      zhen: ['珍宝山 · P3 受控 4 对 4','围绕护法据点交战，攻防敏分别发挥爆发、守点与调位能力。','有效对抗与据点贡献计荣誉，不只计算最后一击。',['活动报名','进攻路线','守点路线','护法据点','荣誉结算']],
+      cang: ['藏宝山 · 后续盟会攻守','活动窗口由多轮短局构成，守护神与据点共同决定攻守积分。','占领方分享有上限的系统税收，不能任意调整市场税率。',['盟会报名','进攻目标','防守目标','活动积分','税收分成']],
+      long: ['龙宝山 · 后续协作首领','部位破坏、救援和完成机制共同产生屠龙贡献。','屠龙积分 + 材料；达到条件获得限额挖山资格。',['屠龙集结','部位破坏','队伍救援','协作机制','挖山资格']],
+      pirate: ['海盗宝山 · 后续探索','收集宝图、选择海岛航线，机关与战斗交替通向宝藏。','宝藏 + 盟会积分；不同航线有不同风险与材料。',['组装宝图','稳妥航线','危险航线','海岛机关','宝藏结算']]
+    };
+    const classes = {
+      attack: ['抓住破防窗口','队友创造机会，长刃集中爆发；蓄势期间需要选择站位。','破阵斩 · 扇形破防','蓄势 · 强化下一击','爆发强，防护较弱','正面输出'],
+      defense: ['守住队伍阵地','护心阵减轻压力，承压后反震；守点有价值，追击需要队友。','护心阵 · 范围减伤','反震 · 承压反击','承伤强，追击有限','保护队友'],
+      agility: ['选择进退时机','通过位移抓住破绽，围绕附攻附防和暴击搭配；增益结束后及时退开。','掠影 · 短距离位移','破绽 · 附加属性发挥','灵活，基础攻防较低','侧翼调位']
+    };
+    const growth = {
+      pet:['从临时伙伴到自己的宝宝','情花的教学伙伴提前展示协作，25 级领养后再开启永久培养。','领养与捕捉','资质、进化、魂魄鼎','出战、探索、宝山协作'],
+      quality:['加品提升基础性能','保留原版加品与鬼炉方向，先展示消耗、成功率、提升空间与失败后果。','装备与加品材料','加品、鬼炉突破','强化职业的配装方向'],
+      forge:['打造第一套装备','从宝山与不同活动收集材料，在神匠处决定基础装备和属性方向。','材料、配方、金币','选择部位并打造','装备对比与职业试招'],
+      enchant:['把附魔成果变成战斗选择','最高魔 10 是原版参考；300% 的精确基数与新版本失败规则需要另行验证。','材料、声望或荣誉','预览概率、消耗与结果','基础/附加属性对比'],
+      rebirth:['长期成长的新阶段','二转 90 的高阶打造作为产品方向，首轮不制作整段高等级内容。','转生进度与高阶材料','高阶打造与配装','跨世界与高级宝山目标']
+    };
+    const ns = 'http://www.w3.org/2000/svg';
+    function svgNode(svg, name, attrs, content) {
+      const node = document.createElementNS(ns, name);
+      for (const [key,value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+      if (content !== undefined) node.textContent = content;
+      svg.appendChild(node); return node;
+    }
+    function setup(svg) {
+      const width = Math.max(280, svg.getBoundingClientRect().width || root.getBoundingClientRect().width);
+      svg.replaceChildren(); svg.setAttribute('viewBox', `0 0 ${width} 310`); return width;
+    }
+    function drawRoute() {
+      const svg=el('lr-route'), w=setup(svg), labels=mountains[el('lr-mountain-choice').value][3];
+      svgNode(svg,'title',{},labels.join('、'));
+      const pts=[[w/2,30],[w*.24,108],[w*.76,108],[w/2,194],[w/2,272]];
+      for(const [a,b] of [[0,1],[0,2],[1,3],[2,3],[3,4]]) svgNode(svg,'line',{x1:pts[a][0],y1:pts[a][1]+7,x2:pts[b][0],y2:pts[b][1]-7,stroke:'var(--border)','stroke-width':2});
+      pts.forEach(([x,y],i)=>{ svgNode(svg,'circle',{cx:x,cy:y,r:7,fill:i===4?'var(--viz-series-2)':'var(--viz-series-1)'}); svgNode(svg,'text',{x,y:y+25,'text-anchor':'middle'},labels[i]); });
+    }
+    function drawCombat() {
+      const svg=el('lr-combat'), w=setup(svg), c=el('lr-class-choice').value, cx=w/2;
+      svgNode(svg,'title',{},classes[c][0]);
+      svgNode(svg,'ellipse',{cx,cy:149,rx:Math.min(w*.42,220),ry:110,fill:'var(--muted)',stroke:'var(--border)'});
+      svgNode(svg,'rect',{x:cx-15,y:58,width:30,height:30,rx:3,fill:'var(--viz-series-2)'});
+      svgNode(svg,'text',{x:cx,y:45,'text-anchor':'middle'},'山门守卫');
+      const px=c==='agility'?cx+w*.25:cx, py=c==='attack'?142:192;
+      if(c==='defense') svgNode(svg,'ellipse',{cx:px,cy:py,rx:Math.min(80,w*.24),ry:46,fill:'var(--viz-series-1)',opacity:.15});
+      if(c==='attack') svgNode(svg,'path',{d:`M ${px} ${py} L ${cx-28} 92 L ${cx+28} 92 Z`,fill:'var(--viz-series-1)',opacity:.3});
+      if(c==='agility') svgNode(svg,'path',{d:`M ${cx} 206 Q ${px+10} 238 ${px} ${py} L ${cx+25} 95`,fill:'none',stroke:'var(--viz-series-1)','stroke-width':2,'stroke-dasharray':'6 4'});
+      svgNode(svg,'circle',{cx:px,cy:py,r:12,fill:'var(--viz-series-1)'});
+      svgNode(svg,'text',{x:px,y:py+30,'text-anchor':'middle'},'你');
+      svgNode(svg,'circle',{cx:cx-w*.24,cy:182,r:9,fill:'var(--foreground)',opacity:.45});
+      svgNode(svg,'text',{x:cx-w*.24,y:208,'text-anchor':'middle'},'队友');
+      svgNode(svg,'text',{x:cx,y:295,'text-anchor':'middle'},classes[c][5]);
+    }
+    function updateMountain(){const m=mountains[el('lr-mountain-choice').value]; write('lr-mountain-title',m[0]);write('lr-mountain-detail',m[1]);write('lr-mountain-reward',m[2]);drawRoute();}
+    function updateClass(){const c=classes[el('lr-class-choice').value];['lr-class-title','lr-class-detail','lr-skill-one','lr-skill-two','lr-class-tradeoff'].forEach((id,i)=>write(id,c[i]));drawCombat();}
+    function updateGrowth(){const g=growth[el('lr-growth-choice').value];['lr-growth-title','lr-growth-detail','lr-growth-source','lr-growth-invest','lr-growth-use'].forEach((id,i)=>write(id,g[i]));}
+    function updateMobile(){
+      const ctx=el('lr-context').value, data=ctx==='explore'?['情花','极北大陆','寻找遗迹入口','角色 · 宝宝 · 环境交互','第三人称相机','交互']:ctx==='battle'?['山门守卫','文宝山','引导冲击命中阵柱','地面预警 · 标记 · 弱点','队伍状态保持可见','机关']:['山门守卫','文宝山','队友倒地','救援目标 · 敌人预警','持续交互，受击会打断','救援'];
+      ['lr-target','lr-zone','lr-objective','lr-world-state','lr-world-feedback','lr-interact'].forEach((id,i)=>write(id,data[i]));
+      const left=el('lr-hand').value==='left';
+      el('lr-move-zone').style.gridColumn=left?'3':'1';el('lr-action-zone').style.gridColumn=left?'1':'3';
+      el('lr-move-zone').style.gridRow='3';el('lr-action-zone').style.gridRow='3';
+    }
+    el('lr-mountain-choice').addEventListener('change',updateMountain);
+    el('lr-class-choice').addEventListener('change',updateClass);
+    el('lr-growth-choice').addEventListener('change',updateGrowth);
+    el('lr-context').addEventListener('change',updateMobile);
+    el('lr-hand').addEventListener('change',updateMobile);
+    const resize=new ResizeObserver(()=>{drawRoute();drawCombat();});resize.observe(root);resize.observe(el('lr-class'));resize.observe(el('lr-mountain'));
+    window.addEventListener('pagehide',()=>resize.disconnect(),{once:true});
+    updateMountain();updateClass();updateGrowth();updateMobile();
+  })();
+  </script>
+</section>
