@@ -25,6 +25,13 @@ namespace Lunhui.Prototype
         [MenuItem("Lunhui/Configure Guofeng Model")]
         public static void Configure()
         {
+            ConfigureModel();
+            // 批处理里 Configure 自己不会结束进程，串接下一步（如后视渲染）会一直等。
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        private static void ConfigureModel()
+        {
             if (File.Exists(SourceObj))
             {
                 BuildSkinnedPrefab();
@@ -231,6 +238,16 @@ namespace Lunhui.Prototype
                         float sat = mx > 1e-4f ? (mx - mn) / mx : 0f;
                         return lum > .55f && sat < .16f;
                     };
+                    // 裙面是青绿（绿通道明显高于红），腿皮肤是暖色（红高于绿），两者用贴图区分。
+                    System.Func<int, bool> SkirtTone = vi =>
+                    {
+                        if (lockTex == null || lockUvs == null || lockUvs.Length != worldVerts.Length) return false;
+                        Vector2 uvc = lockUvs[vi];
+                        int px = Mathf.Clamp((int)(uvc.x * lockTex.Width), 0, lockTex.Width - 1);
+                        int py = Mathf.Clamp((int)((1f - uvc.y) * lockTex.Height), 0, lockTex.Height - 1);
+                        var col = lockTex.GetPixel(px, py);
+                        return col.G / 255f > col.R / 255f * 1.03f;
+                    };
                     for (int i = 0; i < worldVerts.Length; i++)
                     {
                         var p = worldVerts[i];
@@ -250,20 +267,26 @@ namespace Lunhui.Prototype
                                 float d = DistSqToSegment(p, bones[b].position, SegmentEnd(bones[b]));
                                 if (d < minFootD) minFootD = d;
                             }
-                            // 只有紧贴腿骨/脚骨的腿皮肤/袜/鞋（4.5cm 内）才保留腿权重；
-                            // 裙纱/白纱片即使离腿近也锁骨盆——自动蒙皮按最近骨给裙面
-                            // 分了腿权重，行走时被腿拉扯撕出裂缝/白片外翻（走动"破碎"）。
-                            bool primaryLeg = legBones.Contains(weights[i].boneIndex0) || footBones.Contains(weights[i].boneIndex0);
-                            bool limbKeep = primaryLeg && (minLegD < .045f * .045f || minFootD < .045f * .045f);
+                            // 腿皮肤/袜/鞋跟随腿骨与脚骨；裙面与白纱即使离腿近也锁骨盆——
+                            // 自动蒙皮按最近骨给裙面分了腿权重，行走时被腿拉扯撕出裂缝/白片外翻。
+                            // 距离阈值必须大于大腿半径（7-10cm），否则腿部皮肤会被误判成裙布锁到
+                            // 骨盆，腿骨一动腿就被拉成畸形柱子；改用贴图颜色区分腿与裙。
+                            // 鞋在脚踝以下，贴图是白/银，豁免白纱判据。
+                            bool footZone = footBones.Contains(weights[i].boneIndex0)
+                                && p.y < ankleY + .12f && minFootD < .09f * .09f;
+                            bool legSkin = legBones.Contains(weights[i].boneIndex0)
+                                && !WhiteGauze(i) && !SkirtTone(i) && minLegD < .14f * .14f;
+                            bool limbKeep = footZone || legSkin;
                             if (!limbKeep)
                             {
-                                // 裙摆下部按高度渐进跟随同侧最近腿骨（下摆最多 45%，
-                                // 腰部 0%）：行走时裙布随腿摆动，避免 100% 锁骨盆的
-                                // 裙面被迈步的膝盖/小腿顶穿（"腿穿到外边"）。左右按
-                                // x 连续混合（±0.08m 过渡带），中线顶点不会在左右腿
-                                // 之间跳变，相邻顶点权重连续不撕裂。
+                                // 裙摆跟随腿骨的比例分两层：贴近腿骨的裙布（内衬/开衩处）几乎
+                                // 完全跟随，否则迈步的膝盖与小腿会直接从裙摆里穿出去；远离腿的
+                                // 外层纱只跟一小部分，左右腿反向摆动时才不会把整片裙摆撕开。
+                                // 单一比例做不到两全：0.45 时腿穿出裙摆背面，0.8 时裙摆被撕成碎片。
                                 float rampT = Mathf.InverseLerp(hipsY + .05f, .06f, p.y);
-                                float wLeg = Mathf.SmoothStep(0f, .45f, rampT);
+                                float heightW = Mathf.SmoothStep(0f, .25f, rampT);
+                                float nearLeg = 1f - Mathf.SmoothStep(.08f, .30f, Mathf.Sqrt(minLegD));
+                                float wLeg = Mathf.Lerp(heightW, .9f * Mathf.SmoothStep(0f, .35f, rampT), nearLeg);
                                 if (wLeg > .01f)
                                 {
                                     int bestL = -1, bestR = -1;

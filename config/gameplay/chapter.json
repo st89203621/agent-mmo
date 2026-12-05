@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "ngMultiplier": 1.6,
+  "memoryPerChapter": 9,
+  "memoryTotal": 63,
+  "chapters": [
+    { "id": 1, "realm": 0, "name": "第一章 · 樱花相逢", "requiredLevel": 1, "badge": "樱花徽记", "story": "情花将一枚樱花书签交给你，请你找回沿途三份回忆。", "firstClearCoins": 3000, "firstClearEssence": 20, "firstClearExp": 800, "firstClearEquipQuality": 4, "talentPoints": 1 },
+    { "id": 2, "realm": 1, "name": "第二章 · 枫林晚照", "requiredLevel": 5, "badge": "红枫徽记", "story": "枫叶停在未寄出的信上，山谷的守护者等待一场告别。", "firstClearCoins": 3600, "firstClearEssence": 24, "firstClearExp": 1200, "firstClearEquipQuality": 4, "talentPoints": 1 },
+    { "id": 3, "realm": 2, "name": "第三章 · 潮汐来信", "requiredLevel": 10, "badge": "潮汐徽记", "story": "海风带来远方来信，你沿晴岚海岸寻找潮汐的歌声。", "firstClearCoins": 4400, "firstClearEssence": 28, "firstClearExp": 1700, "firstClearEquipQuality": 5, "talentPoints": 1 },
+    { "id": 4, "realm": 3, "name": "第四章 · 星光重启", "requiredLevel": 16, "badge": "星轨徽记", "story": "天枢基地的最后一盏灯仍然亮着，失去方向的机甲守着回乡航线。", "firstClearCoins": 5200, "firstClearEssence": 32, "firstClearExp": 2300, "firstClearEquipQuality": 5, "talentPoints": 1 },
+    { "id": 5, "realm": 4, "name": "第五章 · 江海故人", "requiredLevel": 22, "badge": "赤壁徽记", "story": "江上灯火年年如约，赤壁故人托你守住一封平安家书。", "firstClearCoins": 6200, "firstClearEssence": 36, "firstClearExp": 3000, "firstClearEquipQuality": 5, "talentPoints": 1 },
+    { "id": 6, "realm": 5, "name": "第六章 · 云上心愿", "requiredLevel": 30, "badge": "云海徽记", "story": "流星掠过云海武道场，守护炎龙愿为勇者点亮归途。", "firstClearCoins": 7400, "firstClearEssence": 40, "firstClearExp": 3800, "firstClearEquipQuality": 6, "talentPoints": 1 },
+    { "id": 7, "realm": 6, "name": "第七章 · 花溪重逢", "requiredLevel": 38, "badge": "重逢徽记", "story": "当七界的回忆汇成花溪，你终于读懂秋海来信中的重逢约定。", "firstClearCoins": 9000, "firstClearEssence": 50, "firstClearExp": 5000, "firstClearEquipQuality": 6, "talentPoints": 1 }
+  ]
+}

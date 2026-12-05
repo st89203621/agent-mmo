@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "qualityWeights": [46, 30, 15, 6, 2, 1],
+  "drops": [
+    { "source": "normal", "coins": 60, "ore": 2, "essence": 0, "exp": 25, "equipChance": 0.12, "qualityMin": 1, "qualityMax": 2 },
+    { "source": "elite", "coins": 180, "ore": 4, "essence": 1, "exp": 60, "equipChance": 0.45, "qualityMin": 2, "qualityMax": 3 },
+    { "source": "boss", "coins": 400, "ore": 12, "essence": 8, "exp": 160, "equipChance": 1.0, "qualityMin": 3, "qualityMax": 5 },
+    { "source": "summon", "coins": 0, "ore": 0, "essence": 0, "exp": 5, "equipChance": 0.0, "qualityMin": 1, "qualityMax": 1 },
+    { "source": "chest", "coins": 800, "ore": 20, "essence": 12, "exp": 120, "equipChance": 1.0, "qualityMin": 2, "qualityMax": 4 },
+    { "source": "chestDaily", "coins": 200, "ore": 5, "essence": 2, "exp": 40, "equipChance": 0.35, "qualityMin": 1, "qualityMax": 3 },
+    { "source": "memory", "coins": 100, "ore": 0, "essence": 0, "exp": 35, "equipChance": 0.0, "qualityMin": 1, "qualityMax": 1 },
+    { "source": "chapterFirstClear", "coins": 3000, "ore": 40, "essence": 20, "exp": 800, "equipChance": 1.0, "qualityMin": 4, "qualityMax": 6 },
+    { "source": "dailyQuest", "coins": 260, "ore": 0, "essence": 3, "exp": 180, "equipChance": 0.2, "qualityMin": 1, "qualityMax": 3 },
+    { "source": "fish", "coins": 40, "ore": 0, "essence": 0, "exp": 8, "equipChance": 0.0, "qualityMin": 1, "qualityMax": 1 },
+    { "source": "herb", "coins": 10, "ore": 0, "essence": 0, "exp": 4, "equipChance": 0.0, "qualityMin": 1, "qualityMax": 1 },
+    { "source": "oreVein", "coins": 0, "ore": 6, "essence": 0, "exp": 6, "equipChance": 0.0, "qualityMin": 1, "qualityMax": 1 }
+  ]
+}

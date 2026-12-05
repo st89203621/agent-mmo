@@ -14,7 +14,7 @@ namespace Lunhui
         private static long owner;
         private static string selectedEquipment, selectedPet, selectedItem;
         private static int equipmentPage, petPage, inventoryPage, inventoryFilter;
-        private static readonly Color Rule = new Color32(73, 99, 92, 180);
+        private static readonly Color Rule = new Color32(176,138,90,180);
 
         public static void BuildTitles(RectTransform root, PrototypeApp app)
         {
@@ -29,7 +29,7 @@ namespace Lunhui
                 var title = source[i]; bool have = owned.Any(item => item.TitleId == title.TitleId);
                 float y = 176 + i * 58;
                 UiKit.Label(content, title.Name + "  ·  " + title.TitleType, 48, y, 410, 30, 22, have ? UiKit.Gold : UiKit.Muted);
-                UiKit.Label(content, "等级 " + title.RequiredLevel + "  /  " + title.Description, 464, y, 690, 30, 19, UiKit.Paper);
+                UiKit.Label(content, "等级 " + title.RequiredLevel + "  /  " + title.Description, 464, y, 690, 30, 19, UiKit.Ink);
                 UiKit.Label(content, have ? (title.Equipped ? "已装备" : "已拥有") : "未解锁", 1000, y, 108, 30, 18, have ? UiKit.Jade : UiKit.Muted, TextAnchor.MiddleRight);
                 if (have)
                 {
@@ -61,6 +61,7 @@ namespace Lunhui
         public static void BuildEquipment(RectTransform root, PrototypeApp app)
         {
             if (!Begin(root, app, "装备养成", out var content)) return;
+            UiKit.Button(content, "OpenTalent", "天赋", 486, 8, 150, 44, () => app.ShowPage("talent"), true);
             var equipment = app.Native.Equipment.OrderByDescending(e => e.Equipped).ThenBy(e => e.Position).ThenBy(e => e.Id).ToList();
             if (!equipment.Any()) { Empty(content, "行囊中暂无装备"); return; }
             var selected = equipment.FirstOrDefault(e => e.Id == selectedEquipment) ?? equipment[0];
@@ -71,12 +72,12 @@ namespace Lunhui
                 var item = equipment[equipmentPage * 4 + i];
                 var row = UiKit.Button(content, "EquipmentRow" + i, "", 48, 90 + i * 82, 322, 72,
                     () => { selectedEquipment = item.Id; app.ShowPage("equipment"); }, item.Id == selected.Id);
-                UiKit.Label(row.transform, EquipmentName(item), 16, 7, 280, 29, 24, item.Quality > 1 ? UiKit.Gold : UiKit.Paper);
+                UiKit.Label(row.transform, EquipmentName(item), 16, 7, 280, 29, 24, item.Quality > 1 ? UiKit.Gold : UiKit.Ink);
                 UiKit.Label(row.transform, Slot(item.Position) + "  " + item.Grade + "品  " + (item.Equipped ? "已穿戴" : "未穿戴"), 16, 40, 280, 24, 19, UiKit.Muted);
             }
             Pager(content, equipmentPage, equipment.Count, 4, 58, 444, next => { equipmentPage = next; app.ShowPage("equipment"); });
             UiKit.Panel(content, "EquipmentDivider", 404, 90, 1, 404, Rule);
-            UiKit.Label(content, EquipmentName(selected), 438, 84, 500, 44, 31, UiKit.Paper);
+            UiKit.Label(content, EquipmentName(selected), 438, 84, 500, 44, 31, UiKit.Ink);
             UiKit.Label(content, Slot(selected.Position) + "  /  " + selected.Level + "级可用  /  " + selected.Grade + "品", 438, 132, 510, 30, 22, UiKit.Muted);
             var equip = selected;
             var wear = UiKit.Button(content, "WearEquipment", equip.Equipped ? "已穿戴" : "穿戴", 1030, 98, 194, 56,
@@ -135,14 +136,14 @@ namespace Lunhui
                 var pet = pets[petPage * 4 + i];
                 var row = UiKit.Button(content, "PetRow" + i, "", 48, 92 + i * 80, 244, 70,
                     () => { selectedPet = pet.Id; app.ShowPage("pets"); }, selected.Id == pet.Id);
-                UiKit.Label(row.transform, PetName(pet), 14, 7, 216, 28, 23, UiKit.Paper);
+                UiKit.Label(row.transform, PetName(pet), 14, 7, 216, 28, 23, UiKit.Ink);
                 UiKit.Label(row.transform, "共鸣 " + Math.Max(1, pet.Level) + "级  " + (pet.Active ? "出战" : "休憩"), 14, 40, 216, 24, 20, pet.Active ? UiKit.Gold : UiKit.Muted);
             }
             Pager(content, petPage, pets.Count, 4, 40, 444, next => { petPage = next; app.ShowPage("pets"); });
             bool wolf = selected.PetTemplateId == "contract_wolf", fox = selected.PetTemplateId == "contract_fox";
             if (wolf || fox) PetArtPreview.Create(content, fox ? 1 : 0, 318, 92, 420, 315);
             else UiKit.Label(content, "灵宠形象待收录", 330, 200, 390, 80, 26, UiKit.Muted, TextAnchor.MiddleCenter);
-            UiKit.Label(content, PetName(selected), 770, 86, 438, 44, 32, UiKit.Paper);
+            UiKit.Label(content, PetName(selected), 770, 86, 438, 44, 32, UiKit.Ink);
             UiKit.Label(content, "共鸣 " + Math.Max(1, selected.Level) + "级  /  " + Tier(selected.Tier), 770, 139, 438, 32, 23, UiKit.Gold);
             Stat(content, "力量", selected.Power, 770, 197); Stat(content, "体质", selected.Constitution, 1000, 197);
             Stat(content, "耐力", selected.Endurance, 770, 256); Stat(content, "敏捷", selected.Agile, 1000, 256);
@@ -179,16 +180,16 @@ namespace Lunhui
                 var row = UiKit.Button(content, "BagRow" + i, "", 48, 144 + i * 60, 692, 52,
                     () => { selectedItem = item.Id; app.OpenInventory(); }, selected?.Id == item.Id);
                 if (item.Important) UiKit.Panel(row.transform, "ImportantMark", 0, 3, 5, 44, UiKit.Gold);
-                UiKit.Label(row.transform, item.Name, 18, 0, 390, 52, 23, item.Important ? UiKit.Gold : UiKit.Paper);
+                UiKit.Label(row.transform, item.Name, 18, 0, 390, 52, 23, item.Important ? UiKit.Gold : UiKit.Ink);
                 UiKit.Label(row.transform, item.Equip != null ? (item.Equip.Equipped ? "已穿戴" : item.Equip.Grade + "品") : item.Quantity.ToString("N0"), 486, 0, 184, 52, 23, UiKit.Muted, TextAnchor.MiddleRight);
             }
             if (!items.Any()) UiKit.Label(content, "暂无物品", 48, 232, 690, 60, 26, UiKit.Muted, TextAnchor.MiddleCenter);
             Pager(content, inventoryPage, items.Count, 5, 235, 458, next => { inventoryPage = next; app.OpenInventory(); });
             UiKit.Panel(content, "BagDivider", 770, 90, 1, 404, Rule);
             if (selected == null) return;
-            UiKit.Label(content, selected.Name, 802, 98, 408, 54, 32, selected.Important ? UiKit.Gold : UiKit.Paper);
+            UiKit.Label(content, selected.Name, 802, 98, 408, 54, 32, selected.Important ? UiKit.Gold : UiKit.Ink);
             UiKit.Label(content, selected.Important ? "珍贵物品" : selected.Equip != null ? "装备" : selected.Material ? "材料" : "道具", 802, 165, 408, 32, 22, UiKit.Muted);
-            UiKit.Label(content, selected.Description, 802, 226, 408, 120, 24, UiKit.Paper);
+            UiKit.Label(content, selected.Description, 802, 226, 408, 120, 24, UiKit.Ink);
             UiKit.Label(content, "持有 " + selected.Quantity.ToString("N0"), 802, 374, 408, 36, 25, UiKit.Gold);
             if (selected.Equip != null)
                 UiKit.Button(content, "InspectBagEquipment", "查看装备", 906, 446, 310, 58,
@@ -244,7 +245,7 @@ namespace Lunhui
 
         private static void Potential(Transform parent, PrototypeApp app, string title, int value, string gain, int y, int index)
         {
-            UiKit.Label(parent, title + "  " + value, 804, y, 284, 31, 24, UiKit.Paper);
+            UiKit.Label(parent, title + "  " + value, 804, y, 284, 31, 24, UiKit.Ink);
             UiKit.Label(parent, gain, 804, y + 34, 260, 25, 19, UiKit.Muted);
             var button = UiKit.IconButton(parent, "Potential" + index, "heal", "分配1点" + title, 1148, y + 2,
                 () => Run(app, async () => {
@@ -259,7 +260,7 @@ namespace Lunhui
         private static bool Begin(RectTransform root, PrototypeApp app, string title, out RectTransform content)
         {
             content = UiKit.Rect(root, "NativeGrowthContent", 0, 108, 1280, 516);
-            UiKit.Label(content, title, 48, 4, 410, 50, 32, UiKit.Paper);
+            UiKit.Label(content, title, 48, 4, 410, 50, 32, UiKit.Ink);
             if (app.Native == null || app.Native.Person == null) { Empty(content, "正在读取角色数据"); return false; }
             if (owner != app.Native.Person.UserId)
             {
@@ -287,7 +288,7 @@ namespace Lunhui
         private static string PetName(PetMessage pet) => string.IsNullOrWhiteSpace(pet.Nickname) ? "契约灵宠" : pet.Nickname;
         private static string EquipmentName(EquipMessage equip) => !string.IsNullOrWhiteSpace(equip.Name) ? equip.Name : ItemName(equip.ItemTypeId, Slot(equip.Position));
         private static void Empty(Transform parent, string text) => UiKit.Label(parent, text, 48, 198, 1180, 70, 28, UiKit.Muted, TextAnchor.MiddleCenter);
-        private static void Stat(Transform parent, string name, int value, float x, float y) => UiKit.Label(parent, name + "  " + value, x, y, 206, 34, 24, UiKit.Paper);
+        private static void Stat(Transform parent, string name, int value, float x, float y) => UiKit.Label(parent, name + "  " + value, x, y, 206, 34, 24, UiKit.Ink);
         private static int ClampPage(int page, int total, int size) => Mathf.Clamp(page, 0, Math.Max(0, (total - 1) / size));
 
         private static void Pager(Transform parent, int page, int count, int size, float x, float y, Action<int> change)
@@ -303,7 +304,7 @@ namespace Lunhui
         private static void GrowthRow(Transform parent, string title, string value, string cost, string chance, int y, string command, bool enabled, Action click)
         {
             UiKit.Panel(parent, "GrowthRule" + y, 438, y - 12, 786, 1, Rule);
-            UiKit.Label(parent, title + "  " + value, 438, y, 328, 30, 23, UiKit.Paper);
+            UiKit.Label(parent, title + "  " + value, 438, y, 328, 30, 23, UiKit.Ink);
             UiKit.Label(parent, cost, 438, y + 35, 546, 27, 19, UiKit.Gold);
             UiKit.Label(parent, chance, 782, y, 440, 30, 19, UiKit.Muted, TextAnchor.MiddleRight);
             var button = UiKit.Button(parent, "GrowthAction" + y, command, 1030, y + 35, 194, 46, click, true);
@@ -397,7 +398,7 @@ namespace Lunhui
             foreach (var part in preview.scene.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = 29;
             var camera = new GameObject("Portrait Camera", typeof(Camera)).GetComponent<Camera>();
             camera.transform.SetParent(preview.scene.transform, false); camera.cullingMask = 1 << 29;
-            camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color32(25, 42, 41, 255);
+            camera.clearFlags = CameraClearFlags.SolidColor; camera.backgroundColor = new Color32(190,225,245,255);
             camera.targetTexture = preview.texture; camera.fieldOfView = 31; camera.aspect = width / height; camera.nearClipPlane = .05f;
             Vector3 focus = visual.PortraitFocus - Vector3.up * .28f;
             // Match the appearance editor's front-facing camera direction.

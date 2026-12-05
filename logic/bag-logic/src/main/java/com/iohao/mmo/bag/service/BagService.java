@@ -183,6 +183,24 @@ public class BagService implements ServerEconomyService {
                 new Update().inc(path, -quantity), Bag.class).getModifiedCount() == 1;
     }
 
+    @Override
+    public synchronized boolean spendMaterial(long userId, String itemTypeId, int quantity, String sourceId) {
+        if (sourceId == null || sourceId.isBlank() || sourceId.length() > 160) throw new IllegalArgumentException("扣款参数无效");
+        // 校验与原子性全部沿用 consumeMaterial：数量不足时条件更新不命中，返回 false 且背包不变。
+        return consumeMaterial(userId, itemTypeId, quantity);
+    }
+
+    @Override
+    public synchronized int materialQuantity(long userId, String itemTypeId) {
+        if (itemTypeId == null || !itemTypeId.matches("[a-zA-Z0-9_-]{1,64}")) {
+            throw new IllegalArgumentException("材料参数无效");
+        }
+        Bag bag = bagRepository.findById(userId).orElse(null);
+        if (bag == null || bag.getItemMap() == null) return 0;
+        BagItem item = bag.getItemMap().get(itemTypeId);
+        return item == null ? 0 : Math.max(0, item.getQuantity());
+    }
+
     public boolean contains(List<BagItem> itemList, long userId) {
         Bag bag = ofBag(userId);
         Map<String, BagItem> itemMap = bag.getItemMap();

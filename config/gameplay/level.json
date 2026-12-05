@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "maxLevel": 120,
+  "expBase": 80,
+  "expPerLevel": 25,
+  "talentPointsEveryLevels": 5,
+  "talentPointsPerChapterClear": 1,
+  "talentMaxPoints": 9,
+  "talentResetEssenceCost": 10,
+  "startingCoins": 1500,
+  "startingOre": 20,
+  "startingEssence": 5,
+  "inventoryCapacity": 40,
+  "dailyQuestCount": 3,
+  "dailyKillCap": 20,
+  "dailyQuestTargets": [
+    { "kind": 0, "id": "fish", "title": "溪畔垂纶", "desc": "今日钓得游鱼", "target": 3, "rewardCoins": 260, "rewardEssence": 3, "rewardExp": 180 },
+    { "kind": 1, "id": "purge", "title": "扫清山灵", "desc": "今日净化山灵", "target": 4, "rewardCoins": 260, "rewardEssence": 3, "rewardExp": 180 },
+    { "kind": 2, "id": "herb", "title": "山中采撷", "desc": "今日采得灵草", "target": 3, "rewardCoins": 260, "rewardEssence": 3, "rewardExp": 180 }
+  ]
+}

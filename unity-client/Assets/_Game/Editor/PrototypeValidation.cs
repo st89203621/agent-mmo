@@ -23,9 +23,11 @@ namespace Lunhui.Prototype
         static readonly string[] Pages = ServersOnly ? new[] { "login", "onlineLogin", "settings", "serverSettings" }
             : LoginOnly ? new[] { "login", "onlineLogin" } : Array.IndexOf(Environment.GetCommandLineArgs(), "-lunhuiPetsOnly") >= 0
             ? new[] { "pet0", "pet1" }
-            : new[] { "login", "onlineLogin", "character", "home", "mountains", "equipment", "pets", "guild", "settings",
+            : new[] { "login", "onlineLogin", "character", "home", "mountains", "equipment", "shop", "talent", "pets", "guild", "settings", "chapters",
                 "realm0", "realm1", "realm2", "realm3", "realm4", "realm5", "realm6", "pet0", "pet1",
-                "journey0", "journey1", "journey2", "combat", "zoom", "photo", "appearance", "boss" };
+                "sub31", "sub32", "sub41", "sub42",
+                "journey0", "journey1", "journey2", "combat", "zoom", "photo", "appearance", "boss",
+                "loot", "bossIntro", "objective", "chapterClear" };
         static readonly Vector2Int[] Sizes = { new Vector2Int(1280, 720), new Vector2Int(1920, 864) };
         static readonly BindingFlags InstanceFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         static ValidationReport report;
@@ -145,6 +147,8 @@ namespace Lunhui.Prototype
                         report.interactionChecks = PrototypeInteractionChecks.Run(app);
                         ArtReviewSetup.CaptureRuntime(app);
                     }
+                    // 登场演出只在 bossIntro 页手动播放，其余页面保持干净的截图。
+                    app.Combat.BossIntroEnabled = false;
                     SetGameViewSize(size.x, size.y);
                     string capturePage = Pages[captureIndex % Pages.Length];
                     if (capturePage.StartsWith("journey",StringComparison.Ordinal) || capturePage=="combat" || capturePage=="zoom" || capturePage=="photo")
@@ -186,11 +190,48 @@ namespace Lunhui.Prototype
                             boss.Health=boss.Maximum*.4f;
                         }
                     }
+                    else if (capturePage == "loot")
+                    {
+                        app.World.SetRealm(1);app.ShowPage("home");app.World.ResetCamera();
+                        app.World.Teleport(new Vector3(0,.16f,20));
+                        app.Combat.SpawnLootShowcase();
+                    }
+                    else if (capturePage == "bossIntro")
+                    {
+                        app.World.SetRealm(5);app.ShowPage("home");app.World.ResetCamera();
+                        var boss=app.Combat.Enemies.FirstOrDefault(x=>x.Boss);
+                        if(boss!=null)
+                        {
+                            app.World.Teleport(boss.Root.position+Vector3.back*7f);
+                            app.Combat.PlayBossIntro(boss);
+                        }
+                    }
+                    else if (capturePage == "chapterClear")
+                    {
+                        app.World.SetRealm(0);app.ShowPage("home");app.World.ResetCamera();
+                        app.ShowChapterClearBanner(7);
+                    }
+                    else if (capturePage == "objective")
+                    {
+                        // 小镇没有敌人，停下自动任务后目标只剩最近地标；把相机转 180° 让它落到身后。
+                        app.World.SetRealm(0);app.ShowPage("home");app.World.ResetCamera();
+                        app.Combat.StopAutoQuest(true);
+                        app.World.OrbitCamera(new Vector2(180f,0f));
+                    }
                     else if (capturePage == "pet0" || capturePage == "pet1")
                     {
                         app.ShowPage("pets");
                         foreach (var button in UnityEngine.Object.FindObjectsOfType<Button>())
                             if (button.name == "Pet" + capturePage.Substring(3)) { button.onClick.Invoke(); break; }
+                    }
+                    else if (capturePage.StartsWith("sub", StringComparison.Ordinal))
+                    {
+                        int realm = int.Parse(capturePage.Substring(3, 1));
+                        int submap = int.Parse(capturePage.Substring(4));
+                        app.World.SetMap(realm, submap);
+                        app.ShowPage("home");
+                        app.World.ResetCamera();
+                        app.World.Teleport(new Vector3(0, .16f, 42));
                     }
                     else if (capturePage.StartsWith("realm", StringComparison.Ordinal))
                     {
@@ -243,8 +284,19 @@ namespace Lunhui.Prototype
             }
         }
 
+        static void LogObjectiveArrow()
+        {
+            var hud = UnityEngine.Object.FindObjectOfType<AdventureHud>();
+            var field = hud == null ? null : typeof(AdventureHud).GetField("objectiveArrow", InstanceFlags);
+            var arrow = field?.GetValue(hud) as RectTransform;
+            Debug.Log(arrow == null
+                ? "OBJECTIVE_ARROW missing"
+                : "OBJECTIVE_ARROW active=" + arrow.gameObject.activeSelf + " pos=" + arrow.anchoredPosition + " rot=" + arrow.localEulerAngles.z);
+        }
+
         static void VerifyImage()
         {
+            if (Pages[captureIndex % Pages.Length] == "objective") LogObjectiveArrow();
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
             {

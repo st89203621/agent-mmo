@@ -56,8 +56,11 @@ namespace Lunhui
                 var renderer = renderers[i];
                 if (enemy.Warning != null && renderer.transform.IsChildOf(enemy.Warning.gameObject.transform)) continue;
                 renderer.GetPropertyBlock(summonTintBlock);
-                summonTintBlock.SetColor(summonColorId, color);
-                summonTintBlock.SetColor(summonBaseColorId, color);
+                // 标记色与材质原色混合：直接覆盖会让无贴图的模型整只变成一块纯色。
+                Color baseColor = renderer.sharedMaterial != null ? renderer.sharedMaterial.color : Color.white;
+                Color blended = Color.Lerp(baseColor, color, .55f);
+                summonTintBlock.SetColor(summonColorId, blended);
+                summonTintBlock.SetColor(summonBaseColorId, blended);
                 renderer.SetPropertyBlock(summonTintBlock);
             }
         }

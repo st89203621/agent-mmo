@@ -175,11 +175,16 @@ public class PersonService {
             GameCode.objNotFound.assertTrue(value >= 0 && value <= ("Hair".equals(key) ? 3 : 4));
             clean.put(key, value);
         }
-        for (String key : List.of("FaceWidth", "JawWidth", "ChinLength", "EyeSize", "EyeSpacing", "NoseSize", "Height")) {
+        for (String key : List.of("FaceWidth", "JawWidth", "ChinLength", "EyeSize", "EyeSpacing", "NoseSize", "Height",
+                "CheekFullness", "EyeHeight", "LipFullness", "BrowHeight")) {
             double value = input.containsKey(key) ? input.getDoubleValue(key) : .5;
             GameCode.objNotFound.assertTrue(Double.isFinite(value) && value >= 0 && value <= 1);
             clean.put(key, value);
         }
+        // 形象开关：1 = 古风仙子。漏存会让客户端登录后回退到默认职业模型。
+        int modelStyle = input.getIntValue("ModelStyle");
+        GameCode.objNotFound.assertTrue(modelStyle >= 0 && modelStyle <= 1);
+        clean.put("ModelStyle", modelStyle);
         return clean.toJSONString();
     }
 

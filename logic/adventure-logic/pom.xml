@@ -26,6 +26,16 @@
         </dependency>
         <dependency>
             <groupId>com.iohao.mmo</groupId>
+            <artifactId>talent-provide</artifactId>
+            <version>${project.parent.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.iohao.mmo</groupId>
+            <artifactId>life-provide</artifactId>
+            <version>${project.parent.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.iohao.mmo</groupId>
             <artifactId>person-logic</artifactId>
             <version>${project.parent.version}</version>
         </dependency>
@@ -61,6 +71,12 @@
         </dependency>
     </dependencies>
     <build>
+        <testResources>
+            <testResource>
+                <directory>${project.basedir}/../../config/gameplay</directory>
+                <targetPath>gameplay</targetPath>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

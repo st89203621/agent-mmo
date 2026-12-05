@@ -8,6 +8,7 @@ import com.iohao.game.action.skeleton.annotation.ActionMethod;
 import com.iohao.game.action.skeleton.core.CmdInfo;
 import com.iohao.game.common.kit.ClassScanner;
 
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,7 +68,30 @@ public final class UnityProtocolGenerate {
                         .append(CmdInfo.of(module, command).getCmdMerge()).append(";\n");
             }
         }
+        appendCmdConstants(routes);
         routes.append("    }\n}\n");
         Files.writeString(output.resolve("ServerRoutes.cs"), routes, StandardCharsets.UTF_8);
+    }
+
+    /** 导出 *Cmd 子命令常量（含广播路由），避免客户端手工推算路由偏移。 */
+    private static void appendCmdConstants(StringBuilder routes) throws Exception {
+        var cmdTypes = new ClassScanner("com.iohao.mmo", type -> type.isInterface() && type.getSimpleName().endsWith("Cmd"))
+                .listScan().stream().sorted(Comparator.comparing(Class::getName)).toList();
+        for (Class<?> cmdType : cmdTypes) {
+            Field moduleField = null;
+            for (Field field : cmdType.getDeclaredFields()) {
+                if (field.getType() == int.class && "cmd".equals(field.getName())) moduleField = field;
+            }
+            if (moduleField == null) continue;
+            int module = moduleField.getInt(null);
+            var subCommands = Arrays.stream(cmdType.getDeclaredFields())
+                    .filter(field -> field.getType() == int.class && !"cmd".equals(field.getName()))
+                    .sorted(Comparator.comparing(Field::getName)).toList();
+            for (Field field : subCommands) {
+                routes.append("        public const int ").append(cmdType.getSimpleName()).append('_')
+                        .append(field.getName()).append(" = ")
+                        .append(CmdInfo.of(module, field.getInt(null)).getCmdMerge()).append(";\n");
+            }
+        }
     }
 }

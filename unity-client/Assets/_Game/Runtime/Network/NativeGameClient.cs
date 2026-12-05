@@ -19,6 +19,9 @@ namespace Lunhui
         public List<PetMessage> Pets { get; private set; } = new List<PetMessage>();
         public NativeGuildState Guild { get; private set; }
         public NativeMountainState Mountains { get; private set; }
+        public NativeTalentState Talent { get; private set; }
+        public NativeLifeState Life { get; private set; }
+        public NativeDailyState Daily { get; private set; }
         public NativeWorldSnapshot Snapshot { get; private set; }
         public Dictionary<string, EnchantMessage> Enchantments { get; } = new Dictionary<string, EnchantMessage>();
         public List<ChatMessage> ChatHistory { get; private set; } = new List<ChatMessage>();
@@ -59,6 +62,12 @@ namespace Lunhui
             await RefreshGrowth();
             Guild = await Call<NativeGuildState>(ServerRoutes.GuildAction_nativeState);
             Mountains = await Call<NativeMountainState>(ServerRoutes.TreasureMountainAction_nativeState);
+            // 天赋读失败不阻塞登录：天赋页会显示同步中并允许重试。
+            try { await RefreshTalent(); }
+            catch (Exception) { Talent = null; }
+            // 生活与委托读失败同样不阻塞登录：进入世界后打开对应页面会重新拉取。
+            try { await RefreshLife(); await RefreshDaily(); }
+            catch (Exception) { }
             await RefreshTitles();
             await EnterWorld(0, true);
             EnsureCurrent();
@@ -106,6 +115,74 @@ namespace Lunhui
         {
             Mountains = await Call<NativeMountainState>(ServerRoutes.TreasureMountainAction_nativeState);
             EnsureCurrent(); Changed?.Invoke();
+        }
+
+        public async Task RefreshTalent()
+        {
+            Talent = await Call<NativeTalentState>(ServerRoutes.TalentAction_talentState);
+            EnsureCurrent(); Changed?.Invoke();
+        }
+
+        public async Task<NativeTalentState> LearnTalent(string talentId)
+        {
+            Talent = await Call<NativeTalentState>(ServerRoutes.TalentAction_learn, new NativeTalentRequest { TalentId = talentId });
+            EnsureCurrent(); Changed?.Invoke();
+            return Talent;
+        }
+
+        public async Task<NativeTalentState> ResetTalent()
+        {
+            Talent = await Call<NativeTalentState>(ServerRoutes.TalentAction_reset);
+            EnsureCurrent(); Changed?.Invoke();
+            return Talent;
+        }
+
+        public async Task RefreshLife()
+        {
+            Life = await Call<NativeLifeState>(ServerRoutes.LifeAction_lifeState);
+            EnsureCurrent(); Changed?.Invoke();
+        }
+
+        public Task<NativeLifeState> ReelFish(int realm) => MutateLife(ServerRoutes.LifeAction_fishReel, new NativeLifeRequest { Realm = realm });
+
+        public Task<NativeLifeState> GatherHerb(int realm) => MutateLife(ServerRoutes.LifeAction_gather, new NativeLifeRequest { Realm = realm });
+
+        public Task<NativeLifeState> CookRecipe(string recipeId) => MutateLife(ServerRoutes.LifeAction_cook, new NativeLifeRequest { RecipeId = recipeId });
+
+        public async Task<NativeLifeState> ClaimLifeAchievement(int index)
+        {
+            var state = await MutateLife(ServerRoutes.LifeAction_claimAchievement, new NativeLifeRequest { Index = index });
+            await RefreshGrowth();
+            return state;
+        }
+
+        private async Task<NativeLifeState> MutateLife(int route, NativeLifeRequest request)
+        {
+            Life = await Call<NativeLifeState>(route, request);
+            EnsureCurrent(); Changed?.Invoke();
+            return Life;
+        }
+
+        public async Task RefreshDaily()
+        {
+            Daily = await Call<NativeDailyState>(ServerRoutes.NativeAdventureAction_nativeDailyState);
+            EnsureCurrent(); Changed?.Invoke();
+        }
+
+        public async Task<NativeDailyState> AcceptDaily(int kind)
+        {
+            Daily = await Call<NativeDailyState>(ServerRoutes.NativeAdventureAction_nativeDailyAccept, new NativeDailyRequest { Kind = kind });
+            EnsureCurrent(); Changed?.Invoke();
+            return Daily;
+        }
+
+        public async Task<NativeDailyState> ClaimDaily(int kind)
+        {
+            Daily = await Call<NativeDailyState>(ServerRoutes.NativeAdventureAction_nativeDailyClaim, new NativeDailyRequest { Kind = kind });
+            EnsureCurrent(); Changed?.Invoke();
+            await RefreshGrowth();
+            await PollWorld();
+            return Daily;
         }
 
         public async Task RefreshCommunity()
@@ -222,8 +299,8 @@ namespace Lunhui
 
         private static string EscapeJson(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ");
 
-        private const int ChatWorldBroadcastRoute = ServerRoutes.ChatAction_sendWorldMessage + 99;
-        private const int ChatPrivateBroadcastRoute = ServerRoutes.ChatAction_sendWorldMessage + 100;
+        private const int ChatWorldBroadcastRoute = ServerRoutes.ChatCmd_broadcastWorldMessage;
+        private const int ChatPrivateBroadcastRoute = ServerRoutes.ChatCmd_broadcastPrivateMessage;
 
         private void OnBroadcast(int route, byte[] data)
         {
@@ -387,6 +464,21 @@ namespace Lunhui
         }
 
         public async Task Revive() => PublishWorld(await Call<NativeWorldSnapshot>(ServerRoutes.NativeAdventureAction_nativeRevive));
+
+        public async Task<NativeWorldSnapshot> RefreshChapters()
+        {
+            var snapshot = await Call<NativeWorldSnapshot>(ServerRoutes.NativeAdventureAction_nativeChapterState);
+            PublishWorld(snapshot);
+            return snapshot;
+        }
+
+        public async Task<NativeWorldSnapshot> ClaimChapterFirstClear(int chapter)
+        {
+            var snapshot = await Call<NativeWorldSnapshot>(ServerRoutes.NativeAdventureAction_nativeChapterClaim,
+                new NativeChapterRequest { Chapter = chapter });
+            PublishWorld(snapshot);
+            return snapshot;
+        }
 
         private void PublishWorld(NativeWorldSnapshot value)
         {

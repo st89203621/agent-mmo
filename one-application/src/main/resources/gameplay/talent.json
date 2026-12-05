@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "careers": [
+    {
+      "career": 0,
+      "name": "裂空",
+      "talents": [
+        { "id": "atk_t1", "career": 0, "tier": 1, "name": "裂空 · 疾", "desc": "裂空伤害每阶 +15%", "stat": "skillMultiplier", "valuePerRank": 0.15, "maxRank": 3 },
+        { "id": "atk_t2", "career": 0, "tier": 2, "name": "破军 · 烈", "desc": "破军伤害每阶 +20%", "stat": "ultimateMultiplier", "valuePerRank": 0.2, "maxRank": 3 },
+        { "id": "atk_t3", "career": 0, "tier": 3, "name": "锋芒", "desc": "基础攻击每阶 +6%", "stat": "attackPercent", "valuePerRank": 0.06, "maxRank": 3 }
+      ]
+    },
+    {
+      "career": 1,
+      "name": "镇岳",
+      "talents": [
+        { "id": "def_t1", "career": 1, "tier": 1, "name": "守势 · 固", "desc": "守势与震岳期间额外减伤每阶 +5%", "stat": "guardReduction", "valuePerRank": 0.05, "maxRank": 3 },
+        { "id": "def_t2", "career": 1, "tier": 2, "name": "震岳 · 崩", "desc": "震岳伤害每阶 +20%", "stat": "ultimateMultiplier", "valuePerRank": 0.2, "maxRank": 3 },
+        { "id": "def_t3", "career": 1, "tier": 3, "name": "磐石", "desc": "防御每阶 +8%", "stat": "defensePercent", "valuePerRank": 0.08, "maxRank": 3 }
+      ]
+    },
+    {
+      "career": 2,
+      "name": "影刃",
+      "talents": [
+        { "id": "agi_t1", "career": 2, "tier": 1, "name": "影袭 · 迅", "desc": "技能冷却每阶 -6%", "stat": "cooldownReduction", "valuePerRank": 0.06, "maxRank": 3 },
+        { "id": "agi_t2", "career": 2, "tier": 2, "name": "千刃 · 乱", "desc": "千刃伤害每阶 +20%", "stat": "ultimateMultiplier", "valuePerRank": 0.2, "maxRank": 3 },
+        { "id": "agi_t3", "career": 2, "tier": 3, "name": "残影", "desc": "会心率每阶 +4%", "stat": "critChance", "valuePerRank": 0.04, "maxRank": 3 }
+      ]
+    }
+  ]
+}

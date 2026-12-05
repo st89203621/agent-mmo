@@ -44,6 +44,7 @@ namespace Lunhui
             {
                 var model = Instantiate(prefab, host.transform, false);
                 visual.HasModel = true;
+                WatercolorSkin.Apply(model);
                 visual.player = model.GetComponentInChildren<Animation>();
                 visual.ConfigureAnimation();
             }

@@ -13,7 +13,7 @@ namespace Lunhui
         public static CombatAudio Instance { get; private set; }
 
         private AudioSource source;
-        private AudioClip hit, heavy, cast, chime, levelUp, shieldBreak, summoned;
+        private AudioClip hit, heavy, cast, chime, levelUp, shieldBreak, summoned, crit, roar;
 
         public static void Ensure(Transform parent)
         {
@@ -38,6 +38,8 @@ namespace Lunhui
             levelUp = Make("Level Up", .55f, LevelWave);
             shieldBreak = Make("Shield Break", .26f, ShieldWave);
             summoned = Make("Summon", .34f, SummonWave);
+            crit = Make("Critical", .16f, CritWave);
+            roar = Make("Roar", .70f, RoarWave);
         }
 
         private delegate float Wave(float t);
@@ -108,6 +110,20 @@ namespace Lunhui
             return Mathf.Sin(2f * Mathf.PI * f * t) * env * .3f;
         }
 
+        private static float CritWave(float t)
+        {
+            float env = Mathf.Exp(-t * 20f);
+            float f = 1200f - 700f * Mathf.Clamp01(t / .16f);
+            return Mathf.Sin(2f * Mathf.PI * f * t) * env * .34f + Noise((int)(t * SampleRate) * 5) * env * .14f;
+        }
+
+        private static float RoarWave(float t)
+        {
+            float env = Mathf.Sin(Mathf.Clamp01(t / .70f) * Mathf.PI);
+            float f = 70f + 55f * Mathf.Sin(t * 9f);
+            return (Mathf.Sin(2f * Mathf.PI * f * t) * .5f + Noise((int)(t * SampleRate) * 13) * .28f) * env;
+        }
+
         private void PlayClip(AudioClip clip, float volume)
         {
             if (clip == null || source == null) return;
@@ -120,5 +136,7 @@ namespace Lunhui
         public static void LevelUp() => Instance?.PlayClip(Instance.levelUp, .28f);
         public static void ShieldBreak() => Instance?.PlayClip(Instance.shieldBreak, .24f);
         public static void Summon() => Instance?.PlayClip(Instance.summoned, .24f);
+        public static void Critical() => Instance?.PlayClip(Instance.crit, .24f);
+        public static void Enrage() => Instance?.PlayClip(Instance.roar, .34f);
     }
 }

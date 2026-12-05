@@ -217,6 +217,12 @@ namespace Lunhui
         private static readonly int MoveSpeedProp = Shader.PropertyToID("_MoveSpeed");
         private static readonly int TrailDirProp = Shader.PropertyToID("_TrailDir");
         private const float GuofengMaxAnimMoveSpeed = 0.72f;
+        // 动画自身的着地速度（模型缩放 1 时，由 StrideProbe 在 UAL1_Standard.fbx 上量得）：
+        // 脚踩地时相对根向后移动的速度就是身体应当前进的速度，随模型缩放线性变化。
+        private const float WalkGroundSpeed = .87f, JogGroundSpeed = 4.70f;
+        private const float WalkThreshold = .35f, JogThreshold = 1f;
+        private const float MinPace = .6f, MaxPace = 1.35f;
+        private float pace = 1f;
         private float moveSpeed;
         private bool showcase;
         private MaterialPropertyBlock mpb;
@@ -230,11 +236,24 @@ namespace Lunhui
         public void SetShowcase(bool on)
         {
             showcase = on;
-            if (animator != null) animator.speed = on ? .2f : 1f;
+            ApplyPace();
+        }
+
+        /// <summary>播放速率只在走跑状态里跟着步幅走，攻击/翻滚保持原速。</summary>
+        private void ApplyPace()
+        {
+            if (animator == null || stunUntil > 0f) return;
+            bool locomotion = animator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion");
+            animator.speed = showcase ? .2f : locomotion ? pace : 1f;
         }
 
         private void Update()
         {
+            if (stunUntil > 0f && Time.unscaledTime >= stunUntil)
+            {
+                stunUntil = 0f;
+                ApplyPace();
+            }
             if (career == 3 && guofengSmr != null)
             {
                 // 待机时速度与朝向都不变，逐帧 SetPropertyBlock 只是无谓的
@@ -253,14 +272,26 @@ namespace Lunhui
             moveSpeed = Mathf.MoveTowards(moveSpeed, 0f, Time.deltaTime * 2.5f);
         }
 
-        public void Move(float speed)
+        public void Move(float speed, float worldSpeed = 0f)
         {
             moveSpeed = speed;
-            if (animator != null)
+            if (animator == null) return;
+            if (worldSpeed > 0f)
             {
-                float maxAnimSpeed = career == 3 ? GuofengMaxAnimMoveSpeed : 1f;
-                animator.SetFloat(MoveSpeed, Mathf.Clamp(speed, 0f, maxAnimSpeed), 0.13f, Time.deltaTime);
+                // 按动画自身的着地速度选 clip 并调播放速率，脚踩地时不再打滑。
+                // 混合树里走/跑两个 clip 周期不同，混着播腿会重影，所以只取其中一个。
+                float scale = animator.transform.lossyScale.x;
+                float walk = WalkGroundSpeed * scale, jog = JogGroundSpeed * scale;
+                bool jogClip = worldSpeed >= (walk + jog) * .5f;
+                pace = Mathf.Clamp(worldSpeed / (jogClip ? jog : walk), MinPace, MaxPace);
+                animator.SetFloat(MoveSpeed, jogClip ? JogThreshold : WalkThreshold, .13f, Time.deltaTime);
             }
+            else
+            {
+                pace = 1f;
+                animator.SetFloat(MoveSpeed, Mathf.Clamp(speed, 0f, career == 3 ? GuofengMaxAnimMoveSpeed : 1f), .13f, Time.deltaTime);
+            }
+            ApplyPace();
         }
 
         public void PerformAction(string action)
@@ -269,6 +300,16 @@ namespace Lunhui
             string state = action == "dodge" || action == "dash" ? "Roll" :
                 action == "skill" || action == "ultimate" ? "Skill" : "Attack";
             animator.CrossFadeInFixedTime(state, 0.08f, 0, 0);
+        }
+
+        private float stunUntil;
+
+        /// <summary>受击硬直：动画短暂冻结，结束后回到当前应有的播放速度。</summary>
+        public void HitStun(float seconds)
+        {
+            if (animator == null || seconds <= 0f) return;
+            stunUntil = Time.unscaledTime + seconds;
+            animator.speed = 0f;
         }
     }
 }

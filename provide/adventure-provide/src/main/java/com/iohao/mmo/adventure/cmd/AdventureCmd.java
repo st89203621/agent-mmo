@@ -89,7 +89,19 @@ public interface AdventureCmd {
     int nativeInteract = 104;
     int nativeRevive = 105;
     int nativeLeave = 106;
-    
+
+    /** 章节状态 */
+    int nativeChapterState = 120;
+    /** 领取章节首通奖励 */
+    int nativeChapterClaim = 121;
+
+    /** 每日委托状态 */
+    int nativeDailyState = 110;
+    /** 接下委托 */
+    int nativeDailyAccept = 111;
+    /** 领取委托奖励 */
+    int nativeDailyClaim = 112;
+
     static CmdInfo of(int subCmd) {
         return CmdInfo.of(cmd, subCmd);
     }

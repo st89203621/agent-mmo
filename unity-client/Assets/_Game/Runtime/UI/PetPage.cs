@@ -8,7 +8,7 @@ namespace Lunhui
         public const string PageKey = "pets";
         public const int MaxPetLevel = 30;
         public const int TrainingUnlockLevel = 1;
-        private static readonly Color TextColor = new Color(0.92f, 0.95f, 0.91f);
+        private static readonly Color TextColor = UiKit.Ink;
         private static int selectedPet = -1;
 
         private sealed class Pet

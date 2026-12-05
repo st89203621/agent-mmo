@@ -24,7 +24,7 @@ namespace Lunhui
         private readonly Color[] fogColors =
         {
             new Color(.79f, .87f, .9f), new Color(.84f, .87f, .81f),
-            new Color(.72f, .88f, .95f), new Color(.28f, .34f, .4f),
+            new Color(.72f, .88f, .95f), new Color(.58f, .68f, .78f),
             new Color(.76f, .7f, .62f), new Color(.7f, .81f, .89f), new Color(.9f, .76f, .82f)
         };
         private int buildingRealm;
@@ -77,15 +77,15 @@ namespace Lunhui
             residentMaps.Add(mapKey);
             TrimMapCache();
             RenderSettings.fogColor = fogColors[index];
-            RenderSettings.fogDensity = index < 3 ? .0038f : index == 3 ? .009f : index == 4 ? .0065f : index == 5 ? .0075f : index == 6 ? .0032f : .012f;
+            RenderSettings.fogDensity = index < 3 ? .0038f : index == 3 ? .006f : index == 4 ? .0065f : index == 5 ? .0075f : index == 6 ? .0032f : .012f;
             if (RenderSettings.sun != null)
             {
-                RenderSettings.sun.color = index == 3 ? new Color(.73f, .87f, 1) : index == 6 ? new Color(1f, .82f, .9f) : new Color(1, .97f, .92f);
-                RenderSettings.sun.intensity = index == 3 ? .82f : index == 6 ? 1.28f : 1.18f;
+                RenderSettings.sun.color = index == 3 ? new Color(.82f, .92f, 1) : index == 6 ? new Color(1f, .82f, .9f) : new Color(1, .97f, .92f);
+                RenderSettings.sun.intensity = index == 3 ? 1.02f : index == 6 ? 1.28f : 1.18f;
                 RenderSettings.sun.shadowStrength = index < 3 ? .52f : .64f;
             }
-            RenderSettings.ambientSkyColor = index == 3 ? new Color(.46f, .56f, .67f) : index == 6 ? new Color(.95f, .78f, .86f) : new Color(.77f, .84f, .89f);
-            RenderSettings.ambientEquatorColor = index == 3 ? new Color(.32f, .39f, .43f) : new Color(.68f, .73f, .64f);
+            RenderSettings.ambientSkyColor = index == 3 ? new Color(.6f, .72f, .84f) : index == 6 ? new Color(.95f, .78f, .86f) : new Color(.77f, .84f, .89f);
+            RenderSettings.ambientEquatorColor = index == 3 ? new Color(.46f, .54f, .6f) : new Color(.68f, .73f, .64f);
             if (RenderSettings.skybox != null && RenderSettings.skybox.HasProperty("_GroundColor"))
             {
                 RenderSettings.skybox.SetColor("_GroundColor", index == 2 ? new Color(.43f, .73f, .8f) : new Color(.62f, .75f, .76f));
@@ -152,27 +152,27 @@ namespace Lunhui
 
         private void CreateMaterials()
         {
-            Mat("stone", new Color(.69f, .73f, .73f), "stone", .2f);
-            Mat("chalk", new Color(.88f, .87f, .81f), "stone", .16f);
-            Mat("moss", new Color(.53f, .66f, .53f), "ground", .12f);
-            Mat("earth", new Color(.59f, .63f, .48f), "ground", .08f);
-            Mat("wood", new Color(.49f, .36f, .24f), "wood", .19f);
-            Mat("darkWood", new Color(.26f, .22f, .2f), "wood", .15f);
-            Mat("redWood", new Color(.46f, .15f, .12f), "wood", .22f);
-            Mat("roof", new Color(.24f, .32f, .33f), "stone", .31f);
-            Mat("blueRoof", new Color(.19f, .39f, .47f), "stone", .34f);
-            Mat("metal", new Color(.46f, .52f, .55f), "metal", .56f, .65f);
-            Mat("darkMetal", new Color(.16f, .21f, .25f), "metal", .42f, .65f);
-            Mat("gold", new Color(.68f, .54f, .25f), "metal", .45f, .68f);
+            Mat("stone", new Color(1.22f, 1.27f, 1.3f), "stone", .2f);
+            Mat("chalk", new Color(1.3f, 1.36f, 1.36f), "stone", .16f);
+            Mat("moss", new Color(.56f, .75f, .47f), null, .12f);
+            Mat("earth", new Color(.7f, .66f, .48f), null, .08f);
+            Mat("wood", new Color(1.22f, 1.21f, 1.19f), "wood", .19f);
+            Mat("darkWood", new Color(.78f, .78f, .85f), "wood", .15f);
+            Mat("redWood", new Color(1.37f, .73f, .75f), "wood", .22f);
+            Mat("roof", new Color(.74f, .95f, 1.08f), "stone", .31f);
+            Mat("blueRoof", new Color(.53f, 1.1f, 1.41f), "stone", .34f);
+            Mat("metal", new Color(1.1f, 1.3f, 1.49f), "metal", .56f, .65f);
+            Mat("darkMetal", new Color(.78f, .95f, 1.15f), "metal", .42f, .65f);
+            Mat("gold", new Color(1.56f, 1.33f, .66f), "metal", .45f, .68f);
             Mat("cream", new Color(.88f, .85f, .73f), null, .12f);
-            Mat("redCloth", new Color(.65f, .14f, .15f), null, .1f);
-            Mat("tealCloth", new Color(.13f, .46f, .47f), null, .1f);
-            Mat("leaf", new Color(.2f, .34f, .23f), "ground", .07f);
-            Mat("leafLight", new Color(.38f, .49f, .27f), "ground", .08f);
+            Mat("redCloth", new Color(.8f, .26f, .24f), null, .1f);
+            Mat("tealCloth", new Color(.22f, .6f, .6f), null, .1f);
+            Mat("leaf", new Color(.3f, .55f, .3f), null, .07f);
+            Mat("leafLight", new Color(.52f, .7f, .36f), null, .08f);
             Mat("petal", new Color(.82f, .58f, .64f), null, .14f);
-            Mat("water", new Color(.11f, .42f, .5f), null, .82f, .4f);
+            Mat("water", new Color(.25f, .62f, .72f), null, .82f, .4f);
             Mat("foam", new Color(.69f, .88f, .9f), null, .56f);
-            Mat("horizonSea", new Color(.22f, .59f, .72f), null, .18f);
+            Mat("horizonSea", new Color(.38f, .72f, .84f), null, .18f);
             Mat("waterfall", new Color(.77f, .93f, .96f), null, .48f, 0, new Color(.16f, .22f, .24f));
             var fallTexture = new Texture2D(64, 128, TextureFormat.RGB24, true) { name = "Flowing waterfall texture", wrapMode = TextureWrapMode.Repeat };
             for (int y = 0; y < 128; y++) for (int x = 0; x < 64; x++)
@@ -185,15 +185,16 @@ namespace Lunhui
             Mat("amber", new Color(1, .62f, .22f), null, .3f, 0, new Color(.86f, .36f, .06f));
             Mat("paper", new Color(1, .84f, .5f), null, .14f, 0, new Color(.5f, .24f, .06f));
             Mat("lawn", new Color(.91f, 1.3f, .79f), "ground", .06f);
-            Mat("path", new Color(1.4f, 1.6f, 1.85f), "stone", .16f);
+            Mat("path", new Color(1.45f, 1.45f, 1.33f), "stone", .16f);
             Mat("sand", new Color(1.6f, 1.75f, 1.6f), "ground", .08f);
-            Mat("bark", new Color(.48f, .39f, .34f), "wood", .12f);
+            Mat("bark", new Color(1.07f, 1.09f, 1.22f), "wood", .12f);
             Cutout("blossom", RealmBotanicalArt.Foliage(false));
             Cutout("maple", RealmBotanicalArt.Foliage(true));
             Cutout("meadow", RealmBotanicalArt.Meadow(false));
             Cutout("flowers", RealmBotanicalArt.Meadow(true));
-            MapTerrainTexture("sand", "coast_sand_01", new Color(.94f, .95f, .9f));
-            MapTerrainTexture("lawn", "grass_path_2", new Color(.83f, 1f, .8f));
+            MapTerrainTexture("sand", "coast_sand_01", new Color(1.65f, 1.74f, 1.82f));
+            MapTerrainTexture("earth", "coast_sand_01", new Color(1.3f, 1.32f, 1.1f));
+            MapTerrainTexture("lawn", "grass_path_2", new Color(1.12f, 1.7f, 1.08f));
         }
 
         private void MapTerrainTexture(string material, string texture, Color tint)
@@ -215,21 +216,31 @@ namespace Lunhui
         {
             ExtendedGround(root, 0);
             Route(root, "path");
-            CourtyardHouse(root, new Vector3(-18, 0, 8), 8.8f, 7.2f, "redWood", "blueRoof");
-            CourtyardHouse(root, new Vector3(18, 0, 12), 8.8f, 7.2f, "darkWood", "blueRoof");
+            // 房屋山墙与门都朝向主街（x=0）：左排 yaw -90，右排 yaw 90。
+            VillageHouse(root, new Vector3(-18, 0, 8), -90f, 3, 4, "Roof_RoundTiles_6x8", "WDNW", "WNWN", "NNNN", "NNNN");
+            VillageHouse(root, new Vector3(18, 0, 12), 90f, 3, 4, "Roof_RoundTiles_6x8", "WDNW", "WNWN", "NNNN", "NNNN");
             Gate(root, new Vector3(0, 0, 13.2f), 10.5f, "redWood", "blueRoof");
-            CourtyardHouse(root, new Vector3(-25, 0, 33), 6.8f, 6.2f, "darkWood", "blueRoof");
-            CourtyardHouse(root, new Vector3(25, 0, 65), 6.8f, 6.2f, "redWood", "blueRoof");
-            CourtyardHouse(root, new Vector3(0, 0, 121), 13, 7, "redWood", "blueRoof");
+            VillageHouse(root, new Vector3(-25, 0, 33), -90f, 3, 3, "Roof_RoundTiles_6x6", "WND", "WNW", "NNN", "NNN");
+            VillageHouse(root, new Vector3(25, 0, 65), 90f, 3, 3, "Roof_RoundTiles_6x6", "WND", "WNW", "NNN", "NNN");
+            VillageHouse(root, new Vector3(0, 0, 121), 0f, 4, 4, "Roof_RoundTiles_8x8", "WWDWW", "WNWWN", "NNNN", "NNNN");
+            VillageHouse(root, new Vector3(9, 0, 123), 0f, 2, 2, "Roof_RoundTiles_4x4", "DN", "WN", "NN", "NN");
             Gate(root, new Vector3(0, 0, 111), 9, "redWood", "blueRoof");
             GardenBridge(root, new Vector3(-2, 0, 79));
             RestGarden(root, new Vector3(-23, 0, 43), false);
             RestGarden(root, new Vector3(23, 0, 85), true);
+            VillageKit.Prop(root, "QuaterniusVillage", "Prop_Crate", new Vector3(-12.6f, .1f, 11.5f), 25f, 1f);
+            VillageKit.Prop(root, "QuaterniusVillage", "Prop_Wagon", new Vector3(13.2f, .1f, 5.2f), -35f, 1f);
+            VillageKit.Prop(root, "QuaterniusVillage", "Prop_WoodenFence_Single", new Vector3(-13.2f, .1f, 16.5f), 90f, 1f);
+            VillageKit.Prop(root, "QuaterniusVillage", "Prop_WoodenFence_Single", new Vector3(13.2f, .1f, 19.5f), 90f, 1f);
             for (int side = -1; side <= 1; side += 2)
             {
                 Tree(root, new Vector3(side * 9.7f, .1f, -3), 1.36f, true);
                 Lantern(root, new Vector3(side * 6.2f, 0, 6.5f));
                 MarketStall(root, new Vector3(side * 11, .1f, 8.3f), side < 0 ? "tealCloth" : "redCloth");
+                VillageKit.NatureProp(root, "Bush_Common_Flowers", new Vector3(side * 13.4f, .1f, 3.4f), side * 30f, 1f);
+                VillageKit.NatureProp(root, "Flower_3_Group", new Vector3(side * 12.2f, .1f, 1.6f), side * 70f, .9f);
+                VillageKit.NatureProp(root, "Grass_Common_Tall", new Vector3(side * 14.2f, .1f, 14.5f), side * 15f, 1f);
+                VillageKit.NatureProp(root, "Rock_Medium_1", new Vector3(side * 15.5f, .1f, 22f), side * 40f, .55f);
                 for (int i = 0; i < 10; i++)
                 {
                     float z = 20 + i * 10.3f;
@@ -243,6 +254,14 @@ namespace Lunhui
             Well(root, new Vector3(-11.5f, .1f, 1.9f));
             MeadowEdges(root, 21, "flowers");
             Horizon(root, 101, "moss", 16);
+        }
+
+        private void VillageHouse(Transform root, Vector3 p, float yaw, int cellsX, int cellsZ,
+            string roof, string front, string back, string left, string right)
+        {
+            VillageKit.House(root, p, yaw, cellsX, cellsZ, roof, front, back, left, right);
+            bool turned = Mathf.Abs(Mathf.Sin(yaw * Mathf.Deg2Rad)) > .5f;
+            Block(p, (turned ? cellsZ : cellsX) * 2f, (turned ? cellsX : cellsZ) * 2f);
         }
 
         private void Adventure(Transform root)
@@ -285,8 +304,8 @@ namespace Lunhui
         {
             ExtendedGround(root, 2);
             Route(root, "path");
-            CourtyardHouse(root, new Vector3(-23, 0, 7), 8, 7, "wood", "blueRoof");
-            CourtyardHouse(root, new Vector3(-24, 0, 105), 8, 7, "redWood", "blueRoof");
+            VillageHouse(root, new Vector3(-23, 0, 7), -90f, 3, 4, "Roof_RoundTiles_6x8", "WDNW", "WNWN", "NNNN", "NNNN");
+            VillageHouse(root, new Vector3(-24, 0, 105), -90f, 3, 4, "Roof_RoundTiles_6x8", "WDNW", "WNWN", "NNNN", "NNNN");
             RestGarden(root, new Vector3(-24, 0, 40), true);
             RestGarden(root, new Vector3(19, 0, 69), true);
             Ship(root, new Vector3(42, -.55f, 18));
@@ -1325,42 +1344,33 @@ namespace Lunhui
             return mesh;
         }
 
+        // Art/Textures 下的四张底图平均亮度只有 0.2~0.4，直接乘色会把整块表面压成暗褐；
+        // 换成套件里偏亮的手绘贴图，配色才能落在奶油色区间。
+        private static readonly Dictionary<string, string> BaseTextures = new Dictionary<string, string>
+        {
+            { "stone", "Art/MapExpansion/QuaterniusVillage/T_RockTrim_BaseColor" },
+            { "metal", "Art/MapExpansion/QuaterniusVillage/T_RockTrim_BaseColor" },
+            { "wood", "Art/MapExpansion/QuaterniusVillage/T_WoodTrim_BaseColor" }
+        };
+
         private void Mat(string name, Color tint, string textureName, float smoothness, float metal = 0, Color emission = default(Color))
         {
-            var material = new Material(Shader.Find("Standard")) { name = "Realm " + name, color = tint, enableInstancing = true };
-            material.SetFloat("_Glossiness", smoothness);
-            material.SetFloat("_Metallic", metal);
+            var material = new Material(Shader.Find("Lunhui/Watercolor")) { name = "Realm " + name, color = tint, enableInstancing = true };
             if (!string.IsNullOrEmpty(textureName))
             {
-                Texture2D texture = Resources.Load<Texture2D>("Art/Textures/" + textureName);
+                string path = BaseTextures.TryGetValue(textureName, out string mapped) ? mapped : "Art/Textures/" + textureName;
+                Texture2D texture = Resources.Load<Texture2D>(path);
                 if (texture != null) material.mainTexture = texture;
-                Texture2D normal = Resources.Load<Texture2D>("Art/Textures/" + textureName + "_normal");
-                if (normal != null)
-                {
-                    material.SetTexture("_BumpMap", normal);
-                    material.SetFloat("_BumpScale", .55f);
-                    material.EnableKeyword("_NORMALMAP");
-                }
             }
-            if (emission.maxColorComponent > 0)
-            {
-                material.SetColor("_EmissionColor", emission);
-                material.EnableKeyword("_EMISSION");
-            }
+            if (emission.maxColorComponent > 0) material.SetColor("_EmissionColor", emission);
             materials.Add(name, material);
             owned.Add(material);
         }
 
         private void Cutout(string name, Texture2D texture)
         {
-            var material = new Material(Shader.Find("Standard")) { name = "Botanical " + name, color = Color.white, mainTexture = texture, enableInstancing = true };
-            material.SetFloat("_Mode", 1);
+            var material = new Material(Shader.Find("Lunhui/Watercolor")) { name = "Botanical " + name, color = Color.white, mainTexture = texture, enableInstancing = true };
             material.SetFloat("_Cutoff", .36f);
-            material.SetFloat("_Glossiness", .08f);
-            material.SetInt("_SrcBlend", (int)BlendMode.One);
-            material.SetInt("_DstBlend", (int)BlendMode.Zero);
-            material.SetInt("_ZWrite", 1);
-            material.EnableKeyword("_ALPHATEST_ON");
             material.SetOverrideTag("RenderType", "TransparentCutout");
             material.renderQueue = (int)RenderQueue.AlphaTest;
             materials.Add(name, material);
@@ -1381,18 +1391,38 @@ namespace Lunhui
             MeshFilter[] filters = root.GetComponentsInChildren<MeshFilter>();
             var sourceChildren = new List<Transform>();
             foreach (Transform child in root) sourceChildren.Add(child);
+            var preserved = new HashSet<Transform>();
             foreach (MeshFilter filter in filters)
             {
                 var renderer = filter.GetComponent<MeshRenderer>();
                 if (renderer == null || filter.sharedMesh == null) continue;
-                Vector3 center = root.InverseTransformPoint(renderer.bounds.center);
-                var key = Tuple.Create(renderer.sharedMaterial, Mathf.FloorToInt(center.x / 24), Mathf.FloorToInt(center.z / 24));
-                if (!batches.TryGetValue(key, out List<CombineInstance> instances))
+                // 打包后不可读的网格进不了 CombineMeshes，会被引擎整片丢弃；这类件留着原渲染器。
+                if (!filter.sharedMesh.isReadable)
                 {
-                    instances = new List<CombineInstance>();
-                    batches.Add(key, instances);
+                    Transform top = filter.transform;
+                    while (top.parent != null && top.parent != root) top = top.parent;
+                    preserved.Add(top);
+                    continue;
                 }
-                instances.Add(new CombineInstance { mesh = filter.sharedMesh, transform = root.worldToLocalMatrix * filter.transform.localToWorldMatrix });
+                Vector3 center = root.InverseTransformPoint(renderer.bounds.center);
+                int cellX = Mathf.FloorToInt(center.x / 24), cellZ = Mathf.FloorToInt(center.z / 24);
+                Matrix4x4 matrix = root.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                // 导入的模块化件一个网格带多个子网格（灰泥/木框/砖各一层材质），
+                // 只取第 0 个子网格会把其余材质整片丢掉。
+                Material[] materials = renderer.sharedMaterials;
+                int subMeshes = filter.sharedMesh.subMeshCount;
+                for (int i = 0; i < subMeshes; i++)
+                {
+                    Material material = materials.Length > 0 ? materials[Mathf.Min(i, materials.Length - 1)] : null;
+                    if (material == null) continue;
+                    var key = Tuple.Create(material, cellX, cellZ);
+                    if (!batches.TryGetValue(key, out List<CombineInstance> instances))
+                    {
+                        instances = new List<CombineInstance>();
+                        batches.Add(key, instances);
+                    }
+                    instances.Add(new CombineInstance { mesh = filter.sharedMesh, subMeshIndex = i, transform = matrix });
+                }
                 renderer.enabled = false;
             }
             foreach (var batch in batches)
@@ -1407,13 +1437,18 @@ namespace Lunhui
             }
             foreach (Transform child in sourceChildren)
             {
+                if (preserved.Contains(child)) continue;
                 child.gameObject.SetActive(false);
                 Destroy(child.gameObject);
             }
+            var ownedMeshes = new HashSet<Mesh>();
+            foreach (UnityEngine.Object resource in owned) if (resource is Mesh mesh) ownedMeshes.Add(mesh);
             var sourceMeshes = new HashSet<Mesh>();
             foreach (MeshFilter source in filters) if (source.sharedMesh != null) sourceMeshes.Add(source.sharedMesh);
-            owned.RemoveAll(resource => resource is Mesh && sourceMeshes.Contains((Mesh)resource));
-            foreach (Mesh source in sourceMeshes) Destroy(source);
+            // 只销毁本次程序化生成的网格；导入套件（Quaternius/Kenney/PolyHaven）的网格是
+            // Resources 资产，销毁后下次换图重新加载就是空的。
+            foreach (Mesh source in sourceMeshes)
+                if (ownedMeshes.Contains(source)) { owned.Remove(source); Destroy(source); }
         }
 
         private void OnDestroy()

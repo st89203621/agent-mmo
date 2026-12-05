@@ -12,7 +12,7 @@ namespace Lunhui
         public static void Build(RectTransform root, PrototypeApp app)
         {
             var content = UiKit.Panel(root, "NativeCommunityContent", 0, 108, 1280, 516, Color.clear);
-            UiKit.Label(content, "同游 · 交流与集市", 48, 10, 650, 52, 34, UiKit.Paper);
+            UiKit.Label(content, "同游 · 交流与集市", 48, 10, 650, 52, 34, UiKit.Ink);
             UiKit.Label(content, "在线状态：" + (app.Native != null && app.Native.Connected ? "已连接" : "未连接"), 860, 18, 370, 34, 20,
                 app.Native != null && app.Native.Connected ? UiKit.Jade : UiKit.Red, TextAnchor.MiddleRight);
             UiKit.Panel(content, "Rule", 48, 72, 1184, 1, UiKit.Muted);
@@ -23,7 +23,7 @@ namespace Lunhui
 
         private static void BuildChat(RectTransform root, PrototypeApp app)
         {
-            var panel = UiKit.Panel(root, "ChatPanel", 48, 98, 620, 314, new Color32(13, 30, 30, 244));
+            var panel = UiKit.Panel(root, "ChatPanel", 48, 98, 620, 314, new Color32(255,247,230,246));
             panel.GetComponent<Image>().raycastTarget = true;
             panel.gameObject.AddComponent<ChatPanelController>().Initialize(panel, app);
         }
@@ -42,7 +42,7 @@ namespace Lunhui
             else
             {
                 UiKit.Label(root, "队伍 " + team.TeamId + "\n队长：" + team.LeaderName + "    成员：" + team.TeamSize + "/4\n状态：" + team.Status,
-                    700, 148, 500, 116, 21, UiKit.Paper);
+                    700, 148, 500, 116, 21, UiKit.Ink);
                 UiKit.Label(root, "把队伍 ID 发给朋友，他们可在此加入。", 700, 276, 500, 30, 18, UiKit.Muted);
                 UiKit.Button(root, "LeaveTeam", "离开队伍", 700, 322, 180, 52, () => app.RunOnline(() => app.Native.LeaveTeam(), "已离开队伍"));
             }
@@ -56,7 +56,7 @@ namespace Lunhui
                 for (int i = 0; i < Mathf.Min(3, listings.Count); i++)
                 {
                     var item = listings[i]; float y = 466 + i * 28;
-                    UiKit.Label(root, item.ItemId + "  ·  " + item.Quantity + " 件  ·  " + item.Price + " 金币  ·  " + item.Status, 48, y, 500, 26, 18, UiKit.Paper);
+                    UiKit.Label(root, item.ItemId + "  ·  " + item.Quantity + " 件  ·  " + item.Price + " 金币  ·  " + item.Status, 48, y, 500, 26, 18, UiKit.Ink);
                     if (item.SellerId != app.Native?.Person?.UserId && item.Status == "OPEN")
                         UiKit.Button(root, "BuyTrade" + i, "购买", 560, y - 2, 78, 28, () => app.RunOnline(() => app.Native.AcceptTrade(item.TradeId), "购买请求已提交"), true);
                 }
@@ -115,12 +115,12 @@ namespace Lunhui
 
         private void BuildHeader()
         {
-            UiKit.Label(panel, "即时聊天", 16, 5, 160, 30, 22, UiKit.Paper);
+            UiKit.Label(panel, "即时聊天", 16, 5, 160, 30, 22, UiKit.Ink);
             channelTitle = UiKit.Label(panel, "世界频道", 174, 7, 190, 26, 17, UiKit.Muted);
             collapsedPreview = UiKit.Label(panel, "", 16, 38, 500, 30, 16, UiKit.Muted);
             collapsedPreview.gameObject.SetActive(false);
             var collapse = UiKit.Button(panel, "ChatCollapse", "收起", 542, 5, 62, 31, ToggleCollapsed);
-            collapse.GetComponent<Graphic>().color = new Color32(30, 55, 53, 245);
+            collapse.GetComponent<Graphic>().color = new Color32(255,249,236,248);
             unreadText = UiKit.Label(collapse.transform, "", 0, -6, 62, 20, 13, UiKit.Gold, TextAnchor.MiddleCenter);
             unreadText.gameObject.SetActive(false);
         }
@@ -138,7 +138,7 @@ namespace Lunhui
 
         private void BuildMessageViewport()
         {
-            viewport = UiKit.Panel(panel, "ChatViewport", 14, 78, 592, 155, new Color32(9, 22, 23, 220));
+            viewport = UiKit.Panel(panel, "ChatViewport", 14, 78, 592, 155, new Color32(250,240,220,235));
             viewport.GetComponent<Image>().raycastTarget = true;
             viewport.gameObject.AddComponent<RectMask2D>();
             messageContent = UiKit.Rect(viewport, "ChatMessages", 0, 0, 580, 155);
@@ -163,10 +163,10 @@ namespace Lunhui
             for (int i = 0; i < quick.Length; i++)
             {
                 string phrase = quick[i];
-                UiKit.Button(panel, "ChatQuick" + i, phrase, 14 + i * 72, 290, 66, 20,
-                    () => { composer.text = phrase; composer.ActivateInputField(); });
+                UiKit.Button(panel, "ChatQuick" + i, phrase, 14 + i * 80, 282, 76, 28,
+                    () => { composer.text = phrase; composer.ActivateInputField(); }, false, 16);
             }
-            UiKit.Label(panel, "点击频道可切换消息范围", 340, 290, 264, 20, 14, UiKit.Muted, TextAnchor.MiddleRight);
+            UiKit.Label(panel, "点击频道可切换消息范围", 344, 282, 264, 28, 14, UiKit.Muted, TextAnchor.MiddleRight);
         }
 
         private void PrimeKnownMessages()
@@ -209,9 +209,9 @@ namespace Lunhui
             for (int i = 0; i < channelButtons.Count; i++)
             {
                 var image = channelButtons[i].GetComponent<Graphic>();
-                image.color = i == channel ? new Color32(60, 111, 89, 255) : new Color32(28, 48, 47, 242);
+                image.color = i == channel ? new Color32(238,154,60,255) : new Color32(255,249,236,250);
                 var text = channelButtons[i].GetComponentInChildren<Text>();
-                if (text != null) text.color = i == channel ? UiKit.Paper : UiKit.Muted;
+                if (text != null) text.color = i == channel ? UiKit.Ink : UiKit.Muted;
             }
             bool privateChannel = channel == 1;
             receiver.gameObject.SetActive(!collapsed && privateChannel);
@@ -334,7 +334,7 @@ namespace Lunhui
                 float height = 38 + lines * 20;
                 float width = 414;
                 float x = mine ? 580 - width - 8 : 8;
-                Color tint = mine ? new Color32(43, 89, 73, 245) : new Color32(31, 48, 49, 245);
+                Color tint = mine ? new Color32(255,226,180,250) : new Color32(255,249,236,250);
                 var bubble = UiKit.Panel(messageContent, "Bubble" + i, x, y, width, height, tint);
                 var bubbleImage = bubble.GetComponent<Image>();
                 bubbleImage.enabled = false;
@@ -344,7 +344,7 @@ namespace Lunhui
                 string sender = string.IsNullOrEmpty(message.SenderName) ? "玩家" : message.SenderName;
                 string stamp = FormatTime(message.Timestamp);
                 UiKit.Label(bubble, sender + (string.IsNullOrEmpty(stamp) ? "" : "  " + stamp), 12, 4, width - 24, 19, 14, mine ? UiKit.Gold : UiKit.Muted);
-                var text = UiKit.Label(bubble, body, 12, 22, width - 24, height - 24, 17, UiKit.Paper, TextAnchor.UpperLeft);
+                var text = UiKit.Label(bubble, body, 12, 22, width - 24, height - 24, 17, UiKit.Ink, TextAnchor.UpperLeft);
                 text.resizeTextForBestFit = false;
                 text.verticalOverflow = VerticalWrapMode.Overflow;
                 y += height + 5;

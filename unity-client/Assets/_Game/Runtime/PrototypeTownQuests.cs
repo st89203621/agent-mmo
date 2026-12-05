@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Lunhui.Rules;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,19 +24,26 @@ namespace Lunhui
         }
     }
 
-    public partial class AdventureCombat
-    {
-        internal bool CanUseTownQuests => online == null;
-    }
-
     public partial class PrototypeApp
     {
-        private static readonly (string Name, int Target, string Unit)[] DailyQuests =
+        private static readonly string[] DailyUnits = { "尾", "只", "株" };
+
+        /// <summary>与服务端 NativeDailyService 一致：按 UTC 的 day-of-year 跨天重置。</summary>
+        private static int TodayKey() => DateTime.UtcNow.DayOfYear;
+
+        private sealed class DailyRow
         {
-            ("溪畔垂纶", 3, "尾"),
-            ("扫清山灵", 4, "只"),
-            ("山中采撷", 3, "株")
-        };
+            public int Kind;
+            public string Title;
+            public string Desc;
+            public int Target;
+            public int Progress;
+            public int RewardCoins;
+            public int RewardEssence;
+            public int RewardExp;
+            public bool Accepted;
+            public bool Claimed;
+        }
 
         private static string TravelerLine(string npcName)
         {
@@ -49,107 +59,214 @@ namespace Lunhui
             };
         }
 
-        private int DailyTotal(int kind)
+        private static DailyQuestTargetDef DailyQuest(int kind)
         {
-            if (kind == 0) return State.FishTotal;
-            if (kind == 2) return State.HerbTotal;
-
-            long kills = 0;
-            if (State.RealmKills != null)
-            {
-                foreach (int count in State.RealmKills) kills += count;
-            }
-            if (State.SubmapKills != null)
-            {
-                foreach (int count in State.SubmapKills) kills += count;
-            }
-            return (int)Math.Min(int.MaxValue, Math.Max(0L, kills));
+            GameplayConfig.EnsureLoaded();
+            foreach (DailyQuestTargetDef quest in GameplayConfig.level.dailyQuestTargets)
+                if (quest.kind == kind) return quest;
+            return null;
         }
 
-        private int DailyProgress()
+        private bool DailyOnline => OnlineMode && Native != null;
+
+        /// <summary>每日固定三条：鱼与草取当日增量，净化只计精英与首领、普通怪按 dailyKillCap 封顶。</summary>
+        private int DailyProgress(int kind)
         {
-            return Mathf.Clamp(DailyTotal(State.DailyKind) - State.DailyBase, 0, State.DailyTarget);
+            int target = LootTable.DailyQuestTarget(kind);
+            if (target <= 0) return 0;
+            int progress;
+            if (kind == 0) progress = State.FishTotal - State.DailyBase[0];
+            else if (kind == 2) progress = State.HerbTotal - State.DailyBase[2];
+            else progress = GameplayConfig.level.dailyKillCap - CombatMath.DailyKillRemaining(State.DailyNormalKills) + State.DailyEliteKills;
+            return Mathf.Clamp(progress, 0, target);
+        }
+
+        private bool DailyAcceptedToday => State.DailyAccepted && State.DailyDay == TodayKey();
+
+        private List<DailyRow> DailyRows()
+        {
+            var rows = new List<DailyRow>();
+            if (DailyOnline && Native.Daily != null)
+            {
+                foreach (var quest in Native.Daily.Quests)
+                    rows.Add(new DailyRow
+                    {
+                        Kind = quest.Kind, Title = quest.Title, Desc = quest.Desc, Target = quest.Target, Progress = quest.Progress,
+                        RewardCoins = quest.RewardCoins, RewardEssence = quest.RewardEssence, RewardExp = quest.RewardExp,
+                        Accepted = quest.Accepted, Claimed = quest.Claimed
+                    });
+                return rows;
+            }
+            for (int kind = 0; kind < 3; kind++)
+            {
+                DailyQuestTargetDef quest = DailyQuest(kind);
+                if (quest == null) continue;
+                bool accepted = DailyAcceptedToday;
+                rows.Add(new DailyRow
+                {
+                    Kind = kind, Title = quest.title, Desc = quest.desc, Target = quest.target,
+                    Progress = accepted ? DailyProgress(kind) : 0,
+                    RewardCoins = quest.rewardCoins, RewardEssence = quest.rewardEssence, RewardExp = quest.rewardExp,
+                    Accepted = accepted, Claimed = accepted && (State.DailyClaimedMask & (1 << kind)) != 0
+                });
+            }
+            return rows;
         }
 
         private void AcceptDaily()
         {
-            if (!Combat.CanUseTownQuests) return;
-            int today = DateTime.UtcNow.DayOfYear;
-            if (State.DailyDay == today) return;
-
-            int kind = today % DailyQuests.Length;
-            State.DailyDay = today;
-            State.DailyKind = kind;
-            State.DailyTarget = DailyQuests[kind].Target;
-            State.DailyBase = DailyTotal(kind);
-            State.DailyClaimed = false;
+            if (DailyOnline || DailyAcceptedToday) return;
+            State.DailyDay = TodayKey();
+            State.DailyAccepted = true;
+            State.DailyClaimedMask = 0;
+            State.DailyNormalKills = 0;
+            State.DailyEliteKills = 0;
+            State.DailyBase[0] = State.FishTotal;
+            State.DailyBase[2] = State.HerbTotal;
             Save();
         }
 
-        private bool ClaimDaily()
+        private bool ClaimDaily(int kind)
         {
-            if (!Combat.CanUseTownQuests || State.DailyDay != DateTime.UtcNow.DayOfYear || State.DailyClaimed)
-                return false;
-            if (State.DailyTarget <= 0 || DailyProgress() < State.DailyTarget) return false;
+            if (DailyOnline || !DailyAcceptedToday || (State.DailyClaimedMask & (1 << kind)) != 0) return false;
+            if (DailyProgress(kind) < LootTable.DailyQuestTarget(kind)) return false;
 
-            State.DailyClaimed = true;
-            State.Coins += 260;
-            State.Essence += 3;
+            State.DailyClaimedMask |= 1 << kind;
+            State.Coins += LootTable.DailyQuestReward(kind, 0);
+            State.Essence += LootTable.DailyQuestReward(kind, 1);
+            Combat.AddExperience(LootTable.DailyQuestReward(kind, 2));
             Save();
             return true;
         }
 
+        /// <summary>在线委托：接取与领取都由服务端结算，完成后原地重建对话框。</summary>
+        private async void RunDailyOnline(Func<Task> operation, string npcName, string success)
+        {
+            var native = Native;
+            if (native == null || !OnlineMode) return;
+            try
+            {
+                await operation();
+                if (Native != native || !OnlineMode) return;
+                ApplyNativeGrowth();
+                if (!string.IsNullOrEmpty(success)) Toast(success);
+            }
+            catch (Exception exception) { if (Native == native) Toast(exception.Message); }
+            if (modal != null) BuildNpcDialog(npcName);
+        }
+
+        /// <summary>自动任务用：今日是否还有没接下的委托。</summary>
+        public bool WantsDailyQuest()
+        {
+            if (DailyOnline) return Native.Daily != null && DailyRows().Exists(row => !row.Accepted);
+            return !DailyAcceptedToday;
+        }
+
+        /// <summary>自动任务用：不弹对话框直接接下今日委托，接完由调用方继续规划路线。</summary>
+        public async void AutoAcceptDaily()
+        {
+            if (DailyOnline)
+            {
+                var native = Native;
+                if (native == null) return;
+                try
+                {
+                    bool any = false;
+                    foreach (DailyRow row in DailyRows())
+                    {
+                        if (row.Accepted) continue;
+                        await native.AcceptDaily(row.Kind);
+                        any = true;
+                    }
+                    if (Native != native || !OnlineMode) return;
+                    ApplyNativeGrowth();
+                    if (any) Toast("自动任务 · 已接下今日委托");
+                }
+                catch (Exception exception) { if (Native == native) Toast(exception.Message); }
+                return;
+            }
+            if (DailyAcceptedToday) return;
+            AcceptDaily();
+            Toast("自动任务 · 已接下今日委托");
+        }
+
+        /// <summary>打开旅人对话框：在线先按缓存渲染，再向服务端要一次当日进度。</summary>
+        private void OpenNpcDialog(string npcName)
+        {
+            BuildNpcDialog(npcName);
+            if (!DailyOnline) return;
+            var native = Native;
+            RefreshDailyOnline(native, npcName);
+        }
+
+        private async void RefreshDailyOnline(NativeGameClient native, string npcName)
+        {
+            try { await native.RefreshDaily(); }
+            catch (Exception exception) { if (Native == native) Toast(exception.Message); return; }
+            if (Native == native && OnlineMode && modal != null) BuildNpcDialog(npcName);
+        }
+
         private void BuildNpcDialog(string npcName)
         {
-            if (!Combat.CanUseTownQuests) return;
             CloseDialog();
             BlockLifePageInput();
-            modal = UiKit.Card(stage, "NpcDialog", 330, 140, 620, 440, new Color32(16, 32, 40, 248));
+            modal = UiKit.Card(stage, "NpcDialog", 260, 110, 760, 500, new Color32(255,247,230,255));
             modal.GetComponent<Graphic>().raycastTarget = true;
 
-            var gold = new Color32(242, 211, 152, 255);
-            var ink = new Color32(234, 237, 226, 255);
-            var muted = new Color32(174, 185, 183, 255);
-            UiKit.Label(modal, "旅人 · " + npcName, 32, 18, 556, 42, 30, gold);
-            UiKit.Label(modal, TravelerLine(npcName), 32, 70, 556, 32, 21, ink);
-            UiKit.Label(modal, "今日风色正好，可愿助我一程？", 32, 104, 556, 32, 21, ink);
-            UiKit.Card(modal, "Divider", 32, 151, 556, 2, new Color32(100, 117, 112, 255));
+            var gold = new Color32(224,138,46,255);
+            var ink = new Color32(58,46,38,255);
+            var muted = new Color32(138,120,98,255);
+            UiKit.Label(modal, "旅人 · " + npcName, 32, 18, 696, 42, 30, gold);
+            UiKit.Label(modal, TravelerLine(npcName), 32, 70, 696, 32, 21, ink);
+            UiKit.Label(modal, "今日风色正好，可愿助我一程？", 32, 104, 696, 32, 21, ink);
+            UiKit.Card(modal, "Divider", 32, 151, 696, 2, new Color32(176,138,90,200));
 
-            int today = DateTime.UtcNow.DayOfYear;
-            bool accepted = State.DailyDay == today;
-            int kind = accepted ? State.DailyKind : today % DailyQuests.Length;
-            var quest = DailyQuests[kind];
-            int target = accepted ? State.DailyTarget : quest.Target;
-            int progress = accepted ? DailyProgress() : 0;
-            UiKit.Label(modal, "今日委托 · " + quest.Name, 32, 171, 556, 36, 25, gold);
-            UiKit.Label(modal, $"目标 {target} {quest.Unit}　　进度 {progress}/{target} {quest.Unit}", 32, 217, 556, 32, 20, ink);
-
-            if (!accepted)
+            bool online = DailyOnline;
+            List<DailyRow> rows = DailyRows();
+            bool anyAccepted = rows.Exists(row => row.Accepted);
+            UiKit.Label(modal, anyAccepted ? "今日委托" : "今日委托 · 接下后开始累计", 32, 160, 696, 34, 22, gold);
+            for (int i = 0; i < rows.Count; i++)
             {
-                UiKit.Button(modal, "接下委托", "接下委托", 32, 267, 184, 48, () =>
+                DailyRow row = rows[i];
+                float y = 200 + i * 84;
+                UiKit.Label(modal, row.Title, 32, y, 300, 30, 22, gold);
+                UiKit.Label(modal, $"{row.Desc} {row.Progress}/{row.Target} {DailyUnits[Mathf.Clamp(row.Kind, 0, DailyUnits.Length - 1)]}", 32, y + 32, 300, 28, 18, ink);
+                UiKit.Label(modal, $"赏银 {row.RewardCoins} · 灵魄 {row.RewardEssence} · 经验 {row.RewardExp}",
+                    340, y + 10, 250, 40, 17, muted, TextAnchor.MiddleLeft);
+                string reward = $"委托完成 · 银两 +{row.RewardCoins} · 灵魄 +{row.RewardEssence} · 经验 +{row.RewardExp}";
+                if (!row.Accepted)
                 {
-                    if (today == DateTime.UtcNow.DayOfYear) AcceptDaily();
-                    BuildNpcDialog(npcName);
-                });
-            }
-            else if (State.DailyClaimed)
-            {
-                UiKit.Label(modal, "今日委托已完成，明日再来。", 32, 267, 556, 48, 20, muted);
-            }
-            else if (target > 0 && progress >= target)
-            {
-                UiKit.Button(modal, "领取赏银", "领取赏银", 32, 267, 184, 48, () =>
+                    if (online)
+                        UiKit.Button(modal, "AcceptDaily" + row.Kind, "接下", 600, y + 10, 128, 44,
+                            () => RunDailyOnline(() => Native.AcceptDaily(row.Kind), npcName, "已接下 · " + row.Title), true);
+                    else
+                        UiKit.Label(modal, "未接取", 600, y + 10, 128, 44, 19, muted, TextAnchor.MiddleCenter);
+                }
+                else if (row.Claimed)
+                    UiKit.Label(modal, "已领取", 600, y + 10, 128, 44, 19, muted, TextAnchor.MiddleCenter);
+                else if (row.Progress >= row.Target)
                 {
-                    if (ClaimDaily()) Toast("委托完成 · 银两 +260 · 灵魄 +3");
-                    BuildNpcDialog(npcName);
-                });
-            }
-            else
-            {
-                UiKit.Label(modal, "进行中", 32, 267, 556, 48, 20, muted);
+                    if (online)
+                        UiKit.Button(modal, "ClaimDaily" + row.Kind, "领取", 600, y + 10, 128, 44,
+                            () => RunDailyOnline(() => Native.ClaimDaily(row.Kind), npcName, reward), true);
+                    else
+                        UiKit.Button(modal, "ClaimDaily" + row.Kind, "领取", 600, y + 10, 128, 44, () =>
+                        {
+                            if (ClaimDaily(row.Kind)) Toast(reward);
+                            BuildNpcDialog(npcName);
+                        }, true);
+                }
+                else
+                    UiKit.Label(modal, "进行中", 600, y + 10, 128, 44, 19, muted, TextAnchor.MiddleCenter);
             }
 
-            UiKit.Button(modal, "离开", "离开", 434, 367, 154, 48, () => CloseDialog());
+            if (!online && !anyAccepted)
+                UiKit.Button(modal, "AcceptDaily", "接下全部委托", 32, 452, 240, 52, () =>
+                {
+                    AcceptDaily();
+                    BuildNpcDialog(npcName);
+                }, true);
+            UiKit.Button(modal, "LeaveNpc", "离开", 568, 452, 160, 52, () => CloseDialog());
         }
     }
 }

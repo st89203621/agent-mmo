@@ -21,6 +21,7 @@ namespace Lunhui
             if(!prefab)return visual;
             var model=Instantiate(prefab,host.transform,false);
             visual.HasModel=true;
+            WatercolorSkin.Apply(model);
             visual.animationPlayer=model.GetComponentInChildren<Animation>();
             if(visual.animationPlayer)
             {
@@ -84,7 +85,7 @@ namespace Lunhui
             var camera=cameraObject.GetComponent<Camera>();
             camera.cullingMask=1<<30;
             camera.clearFlags=CameraClearFlags.SolidColor;
-            camera.backgroundColor=new Color(.075f,.13f,.15f);
+            camera.backgroundColor=new Color(.75f,.88f,.96f);
             camera.targetTexture=preview.target;
             camera.fieldOfView=34;
             camera.transform.localPosition=new Vector3(2.25f,1.6f,-3.2f);

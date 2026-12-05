@@ -89,7 +89,10 @@ namespace Lunhui.Prototype
             gesture.OnPointerUp(first);gesture.OnPointerUp(second);world.ZoomCamera(-100);Require(world.CameraDistance>=3.2f,"Camera zoom respects the near limit",checks);
             world.ZoomCamera(100);Require(world.CameraDistance<=17,"Camera zoom respects the far limit",checks);world.ResetCamera();
             app.OpenWorldMap();Require(!world.IsExploring&&!combat.TryAction("attack"),"Modal maps pause movement and combat",checks);app.CloseDialog();
+            app.State.Level=40;app.State.ChapterClearedMask=0x7f;
             world.SetRealm(6);combat.SetRealm(6);world.Teleport(new Vector3(0,.16f,112));combat.Interact();
+            Require(world.RealmIndex==6&&world.SubmapIndex==0,"A locked next submap blocks travel until its chest is opened",checks);
+            app.State.TreasureMask|=1<<6;world.Teleport(new Vector3(0,.16f,112));combat.Interact();
             Require(world.RealmIndex==6&&world.SubmapIndex==1,"The water realm endpoint continues into its next submap",checks);
             world.SetMap(6,2);combat.SetRealm(6);world.Teleport(new Vector3(0,.16f,112));combat.Interact();
             Require(world.RealmIndex==0&&world.SubmapIndex==0,"The final water submap returns to the cherry town",checks);

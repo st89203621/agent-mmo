@@ -95,6 +95,8 @@
         <module>logic/team-battle-logic</module>
         <module>provide/coexplore-provide</module>
         <module>logic/coexplore-logic</module>
+        <module>provide/talent-provide</module>
+        <module>provide/life-provide</module>
         <module>provide/auction-provide</module>
         <module>logic/auction-logic</module>
 

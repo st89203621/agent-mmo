@@ -42,10 +42,10 @@ namespace Lunhui
             World.SetInputBlocked(true);
             Combat.SetRunning(false);
             loginDialogOpen = true;
-            modal = UiKit.Panel(stage, "OnlineLoginDialog", 0, 0, 1280, 720, new Color(0, 0, 0, .72f));
+            modal = UiKit.Panel(stage, "OnlineLoginDialog", 0, 0, 1280, 720, new Color(.2f, .14f, .08f, .58f));
             modal.GetComponent<Image>().raycastTarget = true;
-            UiKit.Panel(modal, "AccountForm", 306, 52, 668, 616, UiKit.Ink);
-            UiKit.Label(modal, "轮回 · 账号登录", 346, 76, 530, 52, 32, UiKit.Paper);
+            UiKit.Card(modal, "AccountForm", 306, 52, 668, 616, new Color32(255, 247, 230, 255));
+            UiKit.Label(modal, "轮回 · 账号登录", 346, 76, 530, 52, 32, UiKit.Ink);
             UiKit.IconButton(modal, "CloseOnlineLogin", "close", "关闭", 894, 76, CloseDialog);
             UiKit.Label(modal, "登录区服", 346, 142, 536, 28, 20, UiKit.Muted);
             BuildServerSelector(modal, 346, 178, 588);
@@ -201,8 +201,12 @@ namespace Lunhui
             State.Contribution = (int)Math.Min(int.MaxValue, Native.Guild?.Contribution ?? 0);
             if (!string.IsNullOrEmpty(p.AppearanceJson))
             {
+                int localModelStyle = State.Appearance != null ? State.Appearance.ModelStyle : 0;
                 try { State.Appearance = JsonUtility.FromJson<CharacterAppearance>(p.AppearanceJson) ?? new CharacterAppearance(); }
                 catch (Exception) { State.Appearance = new CharacterAppearance(); }
+                // 老存档由旧服务端写入，不含 ModelStyle；JsonUtility 会填 0 把古风仙子打回默认模型。
+                if (p.AppearanceJson.IndexOf("\"ModelStyle\"", StringComparison.Ordinal) < 0)
+                    State.Appearance.ModelStyle = localModelStyle;
             }
             if (OnlineMode)
             {
@@ -260,7 +264,7 @@ namespace Lunhui
             if (Native?.Person != null)
             {
                 CloseDialog(); World.SetInputBlocked(true); Combat.SetRunning(false);
-                modal = UiKit.Panel(stage, "OnlineRolePanel", 0, 0, 1280, 720, UiKit.Ink);
+                modal = UiKit.Panel(stage, "OnlineRolePanel", 0, 0, 1280, 720, new Color(.2f, .14f, .08f, .58f));
                 modal.GetComponent<Image>().raycastTarget = true;
                 NativeGrowthPages.BuildProfile(modal, this);
                 onlineProfileOpen = true;

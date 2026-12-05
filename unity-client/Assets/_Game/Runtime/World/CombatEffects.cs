@@ -62,6 +62,44 @@ namespace Lunhui
         }
         public void Impact(Vector3 target,bool pet)
         {Burst(target+Vector3.up,pet?"star_04":"spark_04",pet?new Color(.5f,1,.83f):new Color(1,.89f,.56f),14,.14f,2.1f,.45f);}
+        /// <summary>升级：脚下金色光环 + 金色星屑。</summary>
+        public void LevelUp(Vector3 position)
+        {
+            Color color=new Color(1,.84f,.42f);
+            Ring(position+Vector3.up*.1f,2.6f,color,1.1f);
+            Ring(position+Vector3.up*.1f,1.5f,color,.8f);
+            Burst(position+Vector3.up*1.2f,"star_04",color,48,.22f,2.6f,1.2f);
+        }
+        /// <summary>掉落物：地面光环 + 品质色星屑，生成与拾取共用。</summary>
+        public void Loot(Vector3 position,Color color)
+        {
+            Ring(position+Vector3.up*.06f,.75f,color,.55f);
+            Burst(position+Vector3.up*.5f,"star_04",color,18,.14f,1.6f,.5f);
+        }
+        /// <summary>暴击：金色星芒炸开 + 白色火星 + 收束光环 + 命中点上一道短促金线。</summary>
+        public void Critical(Vector3 position,bool boss)
+        {
+            Color color=new Color(1,.86f,.36f);
+            float scale=boss?1.5f:1f;
+            Burst(position+Vector3.up*.9f,"star_04",color,boss?46:30,.22f*scale,3.2f*scale,.6f);
+            Burst(position+Vector3.up*.9f,"spark_04",Color.white,boss?24:14,.12f,4.6f*scale,.35f);
+            Ring(position+Vector3.up*.08f,1.7f*scale,color,.4f);
+            Beam(position+Vector3.up*2.6f*scale,position+Vector3.up*.3f,color,.28f);
+        }
+        /// <summary>Boss 进入狂怒：脚下双重赤环 + 冲天龙卷 + 灼烧火星。</summary>
+        public void Enrage(Vector3 position,int theme)
+        {
+            Color color=new Color(1,.3f,.22f);
+            Ring(position+Vector3.up*.1f,5.2f,color,1.2f);
+            Ring(position+Vector3.up*.1f,3.1f,new Color(1,.62f,.3f),.9f);
+            Burst(position+Vector3.up*.6f,"fire_01",color,80,.34f,4.6f,1.3f);
+            Burst(position+Vector3.up*1.6f,"magic_01",new Color(1,.5f,.3f),50,.3f,3.2f,1.1f);
+            for(int i=0;i<6;i++)
+            {
+                float angle=i*Mathf.PI/3f;Vector3 point=position+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*2.4f;
+                Beam(point+Vector3.up*5.5f,point+Vector3.up*.2f,color,1f);
+            }
+        }
         public void Boss(int theme,int style,Vector3 position,Vector3 direction,float radius)
         {
             Color color=BossColors[Mathf.Clamp(theme,1,5)];
@@ -107,7 +145,7 @@ namespace Lunhui
             var renderer=system.GetComponent<ParticleSystemRenderer>();renderer.sharedMaterial=Material(texture);renderer.renderMode=ParticleSystemRenderMode.Billboard;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             system.Play();
         }
-        private void Ring(Vector3 position,float radius,Color color,float duration)
+        public void Ring(Vector3 position,float radius,Color color,float duration)
         {
             var effect=Obtain(false);effect.Kind=0;effect.Position=position;effect.Radius=radius;effect.Color=color;effect.Duration=duration;effect.Until=clock+duration;
             effect.Line.loop=true;effect.Line.positionCount=65;effect.Line.widthMultiplier=.11f;

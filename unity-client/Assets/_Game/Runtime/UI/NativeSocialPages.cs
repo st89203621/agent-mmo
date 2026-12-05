@@ -37,7 +37,7 @@ namespace Lunhui
                 UiKit.Label(content, "正在同步盟会……", 48, 110, 1184, 52, 27, UiKit.Muted);
                 return;
             }
-            UiKit.Label(content, "盟会 · 同赴山海", 48, 10, 580, 52, 34, UiKit.Paper);
+            UiKit.Label(content, "盟会 · 同赴山海", 48, 10, 580, 52, 34, UiKit.Ink);
             UiKit.Label(content, "金币 " + (app.Native?.Currency.Gold ?? 0).ToString("N0"), 850, 18, 380, 36, 21, UiKit.Gold, TextAnchor.MiddleRight);
             UiKit.Panel(content, "Rule", 48, 72, 1184, 1, UiKit.Muted);
 
@@ -52,7 +52,7 @@ namespace Lunhui
                 {
                     app.RunOnline(() => app.Native.MutateGuild(new NativeGuildRequest { Operation = "CREATE", Name = name.text }), "盟会创建成功");
                 }, true);
-                UiKit.Label(content, "可加入的盟会", 738, 90, 494, 36, 26, UiKit.Paper);
+                UiKit.Label(content, "可加入的盟会", 738, 90, 494, 36, 26, UiKit.Ink);
                 BuildGuildRoster(content, app, state?.Guilds);
             }
             else
@@ -61,7 +61,7 @@ namespace Lunhui
                 UiKit.Label(content, "盟主：" + guild.LeaderName + "    等级：" + guild.Level + "    成员：" + guild.MemberCount + "/" + guild.MaxMembers,
                     48, 150, 630, 34, 21, UiKit.Muted);
                 UiKit.Label(content, string.IsNullOrEmpty(guild.Notice) ? "盟会公告：同赴山海，共守盟约" : guild.Notice,
-                    48, 188, 630, 38, 21, UiKit.Paper);
+                    48, 188, 630, 38, 21, UiKit.Ink);
                 UiKit.Label(content, "贡献 " + (state?.Contribution ?? 0).ToString("N0") + "    建设 " + (state?.Construction ?? 0).ToString("N0")
                     + "    荣誉 " + (state?.Honor ?? 0).ToString("N0"), 48, 240, 630, 40, 23, UiKit.Jade);
                 UiKit.Button(content, "DonateNativeGuild", "捐献 1,000 金币", 48, 300, 230, 56, () =>
@@ -79,7 +79,7 @@ namespace Lunhui
                         app.RunOnline(() => app.Native.MutateGuild(new NativeGuildRequest { Operation = "LEAVE" }), "已退出盟会");
                     });
                 }
-                UiKit.Label(content, "盟会成员", 738, 90, 494, 34, 25, UiKit.Paper);
+                UiKit.Label(content, "盟会成员", 738, 90, 494, 34, 25, UiKit.Ink);
                 BuildMembers(content, app, state?.Members);
             }
             UiKit.Picture(content, "GuildLandscape", "Art/Realms/realm1", 48, 382, 630, 104);
@@ -101,7 +101,7 @@ namespace Lunhui
                 GuildMessage item = guilds[guildPage * 5 + i];
                 float y = 140 + i * 56;
                 UiKit.Label(content, item.Name + "  ·  " + item.MemberCount + "/" + item.MaxMembers + "  ·  " + item.LeaderName,
-                    738, y, 366, 46, 20, UiKit.Paper);
+                    738, y, 366, 46, 20, UiKit.Ink);
                 UiKit.Button(content, "JoinGuild" + i, "加入", 1116, y, 116, 44, () =>
                 {
                     app.RunOnline(() => app.Native.MutateGuild(new NativeGuildRequest { Operation = "JOIN", GuildId = item.GuildId }), "已加入盟会");
@@ -152,7 +152,7 @@ namespace Lunhui
             NativeMountainRun run = state.Run;
             string title = state.Mountains.FirstOrDefault(m => m.Mountain == run?.Mountain)?.Name ?? "宝山";
             UiKit.Label(content, run != null && !run.Claimed && run.SessionId != dismissedRun ? "宝山挑战 · " + title : "六大宝山",
-                48, 10, 650, 52, 34, UiKit.Paper);
+                48, 10, 650, 52, 34, UiKit.Ink);
             UiKit.Label(content, "今日已完成 " + state.Mountains.Count(m => m.ClaimedToday) + "/" + state.Mountains.Count, 720, 18, 510, 36, 20, UiKit.Jade, TextAnchor.MiddleRight);
             UiKit.Panel(content, "Rule", 48, 72, 1184, 1, UiKit.Muted);
 
@@ -178,14 +178,14 @@ namespace Lunhui
                     selectedMountain = index;
                     app.ShowPage("mountains");
                 }, index == selectedMountain && mountain.Active);
-                UiKit.Label(button.transform, mountain.Name, 12, 10, 186, 32, 24, UiKit.Paper, TextAnchor.MiddleCenter);
+                UiKit.Label(button.transform, mountain.Name, 12, 10, 186, 32, 24, UiKit.Ink, TextAnchor.MiddleCenter);
                 UiKit.Label(button.transform, mountain.Description, 12, 46, 186, 42, 17, UiKit.Muted, TextAnchor.MiddleCenter);
                 UiKit.Label(button.transform, mountain.ClaimedToday ? "今日已领取" : "金币 " + mountain.RewardCoins + (mountain.RewardGoldenBeans > 0 ? "  · 金豆子" : ""),
                     12, 88, 186, 24, 15, mountain.ClaimedToday ? UiKit.Muted : UiKit.Gold, TextAnchor.MiddleCenter);
             }
             NativeMountainEntry selected = state.Mountains[selectedMountain];
             UiKit.Picture(content, "MountainLandscape", "Art/Realms/realm" + (selected.Mountain == 5 ? 2 : selected.Mountain), 720, 90, 510, 166);
-            UiKit.Label(content, selected.Name + "  ·  " + selected.Description, 720, 270, 474, 60, 22, UiKit.Paper);
+            UiKit.Label(content, selected.Name + "  ·  " + selected.Description, 720, 270, 474, 60, 22, UiKit.Ink);
             UiKit.Label(content, "完成挑战奖励：" + selected.RewardCoins + " 金币" + (selected.RewardGoldenBeans > 0 ? " + 金豆子" : ""),
                 720, 342, 474, 40, 20, UiKit.Gold);
             if (!selected.ClaimedToday)
@@ -275,7 +275,7 @@ namespace Lunhui
                     bool current = x == run.CellX && y == run.CellY;
                     float left = 818 + x * 70, top = 140 + y * 70;
                     UiKit.Panel(content, "MazeCell" + cell, left + 2, top + 2, 66, 66,
-                        current ? new Color32(74, 148, 119, 230) : new Color32(28, 51, 49, 230));
+                        current ? new Color32(238,154,60,240) : new Color32(255,249,236,240));
                     int walls = run.MazeWalls.Count > cell ? run.MazeWalls[cell] : 15;
                     if ((walls & 1) != 0) UiKit.Panel(content, "MazeNorth" + cell, left, top, 70, 3, UiKit.Muted);
                     if ((walls & 2) != 0) UiKit.Panel(content, "MazeEast" + cell, left + 67, top, 3, 70, UiKit.Muted);

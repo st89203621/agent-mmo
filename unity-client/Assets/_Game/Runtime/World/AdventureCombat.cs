@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using Lunhui.Rules;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -24,7 +25,9 @@ namespace Lunhui
             public Vector3 NetworkPosition;
             public long NetworkCast;
             public float Health, Maximum, Windup, Recovery, Respawn;
+            public float StunUntil;
             public bool Boss;
+            public bool Introduced, FarSeen;
             public int Theme,AttackCycle,AttackStyle;
             public string CastName;
             public bool Enraged => Boss && Health>0 && Health<Maximum*.5f;
@@ -51,15 +54,22 @@ namespace Lunhui
         private Transform content;
         private Material threatMaterial, memoryMaterial, treasureMaterial, selectionMaterial;
         private Transform selection;
-        private float health, shieldUntil, invulnerableUntil, reviveAt, hitAt, pendingDamage, lastDamage, lastPetHit;
+        private float health, shieldUntil, invulnerableUntil, reviveAt, hitAt, pendingDamage, lastDamage, lastPetHit, weakUntil;
         private int comboCount;
         private float comboExpire;
         private const float ComboWindow = 2.8f;
         private int currentRealm = -1;
         private int currentSubmap;
         private int MapKey => Mathf.Max(0,currentRealm)*3+currentSubmap;
-        private bool HasMapEnemies => currentRealm != 0 || currentSubmap > 0;
-        private float ExitZ => currentRealm >= 3 && currentRealm <= 5 ? 124 : 109;
+        private bool HasMapEnemies => RealmMapCatalog.Get(currentRealm, currentSubmap).HasEnemies;
+        private float ExitZ
+        {
+            get
+            {
+                RegionDef region = RealmMapCatalog.Region(currentRealm);
+                return region.maxZ - (region.extended != 0 ? 4 : 6);
+            }
+        }
         private bool MapBossDefeated => currentSubmap == 0 ? (state.BossMask & (1 << currentRealm)) != 0 : (state.SubmapBossMask & (1 << MapKey)) != 0;
         private int MapKills => currentSubmap == 0 ? state.RealmKills[Mathf.Max(0,currentRealm)] : state.SubmapKills[MapKey];
         private bool pendingArea;
@@ -68,9 +78,12 @@ namespace Lunhui
         private float clock;
         private bool running;
         private CombatEffects effects;
+        private LootDropView lootView;
         private bool autoQuest;
         private Enemy autoEnemy;
         private Landmark autoLandmark;
+        private Transform autoNpc;
+        private int autoNpcAttempts;
         private readonly List<Vector3> autoPath = new List<Vector3>();
         private int autoPathIndex;
         private Vector3 autoDestination;
@@ -82,10 +95,19 @@ namespace Lunhui
         public IReadOnlyList<Enemy> Enemies => enemies;
         public Enemy Target => target != null && target.Alive ? target : null;
         public float Health => Mathf.Clamp(health,0,MaxHealth);
-        public float MaxHealth => online?.Snapshot != null ? Mathf.Max(1,online.Snapshot.MaxHealth) : 220 + state.Level * 9 + state.EquipmentQuality * 8 + (state.Career == 1 ? 100 : 0);
+        public float MaxHealth => online?.Snapshot != null ? Mathf.Max(1,online.Snapshot.MaxHealth) : CombatMath.MaxHealth(state.Level, state.Career, EquipHealth);
         public bool IsDead => health <= 0;
-        public int ExperienceRequired => 80 + state.Level * 25;
-        public static int BaseAttack(PrototypeState data) => 28 + data.Level*2 + data.EquipmentQuality*4 + data.EnchantLevel*6;
+        public int ExperienceRequired => CombatMath.ExperienceRequired(state.Level);
+        public static int BaseAttack(PrototypeState data)
+        {
+            InventoryState.Totals(data, out int attack, out _, out _, out _, out _, out _, out _);
+            return CombatMath.Attack(data.Level, data.Career, attack, TalentState.AttackPercent(data));
+        }
+        public int EquipHealth { get { InventoryState.Totals(state, out _, out int health, out _, out _, out _, out _, out _); return health; } }
+        public int Defense { get { InventoryState.Totals(state, out _, out _, out int defense, out _, out _, out _, out _); return CombatMath.Defense(state.Level, defense, TalentState.DefensePercent(state)); } }
+        public double CritChance { get { InventoryState.Totals(state, out _, out _, out _, out double crit, out _, out _, out _); return CombatMath.CritChance(state.Career, crit + TalentState.CritBonus(state)); } }
+        /// <summary>守势与震岳期间的受伤比例，天赋可再压低。</summary>
+        public float GuardScale => (float)(GameplayConfig.combat.guardDamageScale * (1 - TalentState.GuardReduction(state)));
         public int MemoryCount
         {
             get
@@ -113,7 +135,11 @@ namespace Lunhui
             "净化本区域 " + Mathf.Min(4, MapKills) + "/4 · 回忆 " + RealmMemoryCount() + "/3\n" +
             (MapBossDefeated ? "守护者已安息 · 前往远处宝箱" : "沿花径前进并挑战守护者");
         public event System.Action<string> CastBanner;
+        public event Action<int> LeveledUp;
+        /// <summary>Boss 登场演出开关：验证批处理会关掉自动触发，只在专用页面手动播放。</summary>
+        public bool BossIntroEnabled = true;
         internal bool LifeOffline => online == null;
+        internal NativeGameClient LifeOnline => online;
         internal int LifeSubmap => currentSubmap;
 
         public string NearbyAction
@@ -124,11 +150,8 @@ namespace Lunhui
                 foreach (var item in landmarks)
                     if (item.Root.gameObject.activeSelf && Vector3.Distance(world.HeroGroundPosition, item.Root.position) < 3.4f)
                         return item.Chest ? "开启旅途宝箱" : "拾取 · " + item.Title;
-                if (online == null)
-                {
-                    var talk = TownQuestHooks.ContextAction(world.HeroGroundPosition);
-                    if (talk.Length > 0) return talk;
-                }
+                var talk = TownQuestHooks.ContextAction(world.HeroGroundPosition);
+                if (talk.Length > 0) return talk;
                 string life = LifeSystem.Instance != null ? LifeSystem.Instance.ContextAction(world.HeroGroundPosition) : ""; if (life.Length > 0) return life;
                 if (world.HeroGroundPosition.z > ExitZ) return "前往 · " + (currentSubmap+1<RealmMapCatalog.Count(currentRealm) ? RealmMapCatalog.Get(currentRealm,currentSubmap+1).Name : RealmMapCatalog.RegionNames[(currentRealm+1)%7]);
                 if (currentRealm == 0 && currentSubmap == 0 && Vector3.Distance(world.HeroGroundPosition, new Vector3(1.9f,.16f,5.1f)) < 5) return "与情花交谈";
@@ -140,6 +163,8 @@ namespace Lunhui
         {
             world = owner; state = data; state.Sanitize(); save = persist; notify = toast;
             if(!effects)effects=gameObject.AddComponent<CombatEffects>();
+            if(!lootView)lootView=gameObject.AddComponent<LootDropView>();
+            lootView.Bind(world,CollectLoot,effects);
             if (threatMaterial == null)
             {
                 threatMaterial = Material("Threat", new Color(1,.25f,.28f));
@@ -148,11 +173,18 @@ namespace Lunhui
                 selectionMaterial = Material("Selection", new Color(1,.83f,.43f));
             }
             currentRealm = -1; health = MaxHealth; cooldowns.Clear(); clock = 0;
-            shieldUntil=invulnerableUntil=reviveAt=hitAt=lastDamage=lastPetHit=0; world.SetMovementDisabled(false);
+            shieldUntil=invulnerableUntil=reviveAt=hitAt=lastDamage=lastPetHit=weakUntil=0; world.SetMovementDisabled(false);
             comboCount=0; comboExpire=0;
             StopAutoQuest(true);
             SetRealm(owner.RealmIndex);
         }
+
+        private Func<ChapterDirector> chaptersSource;
+
+        /// <summary>章节判定由 app 注入，离线前进 gating 与章节提示都读它。</summary>
+        public void BindChapters(Func<ChapterDirector> source) { chaptersSource = source; }
+
+        private ChapterDirector Chapters => chaptersSource != null ? chaptersSource() : null;
 
         public void SetRunning(bool value)
         {
@@ -169,7 +201,8 @@ namespace Lunhui
             if (content) { content.gameObject.SetActive(false); Destroy(content.gameObject); }
             foreach(var mesh in realmMeshes)if(mesh)Destroy(mesh);realmMeshes.Clear();
             currentRealm = realm; currentSubmap = world.SubmapIndex; enemies.Clear(); landmarks.Clear(); target = null; pendingTarget = null; hitAt = 0;
-            autoEnemy = null; autoLandmark = null; autoPath.Clear(); autoPathIndex = 0; autoMarker = null;
+            lootView?.Clear();
+            autoEnemy = null; autoLandmark = null; autoNpc = null; autoPath.Clear(); autoPathIndex = 0; autoMarker = null;
             health = MaxHealth;
             comboCount=0; comboExpire=0;
             world.SetMovementDisabled(false);
@@ -177,25 +210,22 @@ namespace Lunhui
             content.SetParent(transform,false);
             selection = Ring(content, "Selected target", 1.2f, selectionMaterial);
             selection.gameObject.SetActive(false);
-            bool extendedMidRealm = realm >= 3 && realm <= 5;
-            bool longRealm = realm < 3 || realm == 6;
-            bool expeditionRealm = longRealm || extendedMidRealm;
-            if (HasMapEnemies)
+            RealmMapDefinition map = RealmMapCatalog.Get(currentRealm, currentSubmap);
+            RegionDef region = RealmMapCatalog.Region(currentRealm);
+            if (map.HasEnemies)
             {
-                Vector3[] points = extendedMidRealm ? new[] { new Vector3(-3,.16f,20), new Vector3(4,.16f,44), new Vector3(-4,.16f,70), new Vector3(4,.16f,96), new Vector3(0,.16f,118) } :
-                    longRealm ? new[] { new Vector3(-3,.16f,22), new Vector3(4,.16f,38), new Vector3(-4,.16f,57), new Vector3(4,.16f,74), new Vector3(0,.16f,96) } :
-                    new[] { new Vector3(-3,.16f,3), new Vector3(3,.16f,7), new Vector3(-3,.16f,11), new Vector3(3,.16f,13), new Vector3(0,.16f,16) };
-                for (int i = 0; i < points.Length; i++) SpawnEnemy(points[i], i == points.Length-1, i);
+                PointDef[] points = region.enemyPoints;
+                for (int i = 0; i < points.Length; i++)
+                    SpawnEnemy(new Vector3(points[i].x, .16f, points[i].z), i == points.Length - 1, i);
             }
-            string[] names = { "樱花书签", "风中信笺", "相逢约定", "红枫叶", "林间回声", "晚霞札记", "珍珠贝壳", "远方来信", "潮汐歌谣" };
             for (int i = 0; i < 3; i++)
             {
                 int bit = currentSubmap == 0 ? (realm * 3 + i) % 30 : i;
-                Vector3 point = extendedMidRealm ? new Vector3(i % 2 == 0 ? -8 : 8, .16f, 13 + i * 37) :
-                    longRealm ? new Vector3(i%2==0?-7:7,.16f,14+i*29) : new Vector3(i%2==0?-4:4,.16f,2+i*5);
-                CreateLandmark(world.ConstrainPosition(point), bit, expeditionRealm ? names[bit % names.Length] : "旅途回忆", false);
+                PointDef point = region.memoryPoints[i];
+                string title = map.MemoryNames != null && i < map.MemoryNames.Length ? map.MemoryNames[i] : "旅途回忆";
+                CreateLandmark(world.ConstrainPosition(new Vector3(point.x, .16f, point.z)), bit, title, false);
             }
-            CreateLandmark(world.ConstrainPosition(extendedMidRealm ? new Vector3(0,.16f,123) : longRealm ? new Vector3(0,.16f,104) : new Vector3(0,.16f,14)), realm, "旅途宝箱", true);
+            CreateLandmark(world.ConstrainPosition(new Vector3(region.chestPoint.x, .16f, region.chestPoint.z)), realm, "旅途宝箱", true);
             content.gameObject.SetActive(running);
         }
 
@@ -210,7 +240,7 @@ namespace Lunhui
             if (!running || !world || !world.IsExploring || IsDead)
             { notify?.Invoke("请先进入探险场景"); return; }
             autoQuest = true;
-            autoEnemy = null; autoLandmark = null; autoPath.Clear(); autoPathIndex = 0;
+            autoEnemy = null; autoLandmark = null; autoNpc = null; autoPath.Clear(); autoPathIndex = 0;
             autoStatus = "正在规划路线"; autoActionAt = 0;
             ChooseAutoObjective();
             notify?.Invoke("自动任务已开始 · 沿花径前往目标");
@@ -219,7 +249,7 @@ namespace Lunhui
         public void StopAutoQuest(bool silent = false)
         {
             bool wasRunning = autoQuest;
-            autoQuest = false; autoEnemy = null; autoLandmark = null; autoPath.Clear(); autoPathIndex = 0; autoStatus = "";
+            autoQuest = false; autoEnemy = null; autoLandmark = null; autoNpc = null; autoPath.Clear(); autoPathIndex = 0; autoStatus = "";
             autoActionAt = 0;
             if (autoMarker) autoMarker.gameObject.SetActive(false);
             if (world) world.SetMove(Vector2.zero);
@@ -227,6 +257,48 @@ namespace Lunhui
         }
 
         public float Cooldown(string action) => cooldowns.TryGetValue(action, out float until) ? Mathf.Max(0, until - clock) : 0;
+
+        /// <summary>Boss 登场演出：镜头推近 + 夜色拉满 + 名牌卡与血条入场。</summary>
+        public void PlayBossIntro(Enemy boss)
+        {
+            if (boss == null) return;
+            boss.Introduced = true;
+            var app = UnityEngine.Object.FindObjectOfType<PrototypeApp>();
+            RectTransform stage = app != null ? app.StageRoot : null;
+            if (stage == null) return;
+            ScreenFx.Punch(9f, 1.2f);
+            BossIntroDirector.Play(stage, boss.Name, boss.Maximum > 0 ? boss.Health / boss.Maximum : 1f);
+        }
+
+        /// <summary>HUD 目标追踪用：当前最该去的世界坐标（敌人 → 地标 → 前方）。</summary>
+        public bool TryGetObjective(out Vector3 position, out string label)
+        {
+            position = Vector3.zero; label = "";
+            if (world == null) return false;
+            if (Target != null) { position = target.Root.position; label = target.Name; return true; }
+            if (online != null) return false;
+            float best = float.MaxValue;
+            foreach (var item in landmarks)
+            {
+                if (!item.Root.gameObject.activeSelf) continue;
+                float distance = Vector3.Distance(world.HeroGroundPosition, item.Root.position);
+                if (distance < best) { best = distance; position = item.Root.position; label = item.Title; }
+            }
+            if (best < float.MaxValue) return true;
+            position = world.HeroGroundPosition + Vector3.forward * 8f;
+            label = "沿花径前进";
+            return true;
+        }
+
+        /// <summary>验证页用：在主角前方摆四件不同品质的掉落物。</summary>
+        public void SpawnLootShowcase()
+        {
+            if (lootView == null || world == null) return;
+            Vector3 origin = world.HeroGroundPosition;
+            for (int i = 0; i < 4; i++)
+                lootView.Spawn(origin + new Vector3(-2.4f + i * 1.6f, 0f, 3.4f), InventoryState.Create(i % InventoryState.SlotCount, 2 + i));
+        }
+
         public void CycleTarget()
         {
             if (enemies.Count == 0) return;
@@ -263,7 +335,8 @@ namespace Lunhui
             {
                 shieldUntil = clock + 4; health = Mathf.Min(MaxHealth,health+MaxHealth*.12f);
                 effects.Skill(state.Career,action,world.HeroGroundPosition,world.HeroGroundPosition);
-                cooldowns[action] = clock + 6; world.PerformAction("skill"); notify("守势 · 减伤 65%"); return true;
+                cooldowns[action] = clock + 6; world.PerformAction("skill");
+                notify("守势 · 减伤 " + Mathf.RoundToInt((1 - GuardScale) * 100) + "%"); return true;
             }
             AcquireTarget();
             if (Target == null) { notify("前方暂无敌人"); return false; }
@@ -284,17 +357,24 @@ namespace Lunhui
             warlustMove = action == "attack" ? WarlustMove.Attack : WarlustMove.Original;
             pendingRadius = DefaultPendingRadius;
             if (LifeSystem.AttackBuffActive) baseDamage *= 1.2f;
-            if (state.Career==0) baseDamage *= 1.2f;
             pendingDamage = baseDamage * (action=="attack"?1:action=="ultimate"?2.5f:1.8f);
-            if (state.Career==2 && UnityEngine.Random.value<.28f) pendingDamage*=1.7f;
+            pendingRandomCrit = UnityEngine.Random.value < CritChance;
+            if (pendingRandomCrit) pendingDamage *= (float)GameplayConfig.combat.critMultiplier;
             pendingArea=action!="attack"; pendingTarget=target; hitAt=clock+.18f;
             effects.Skill(state.Career,action,world.HeroGroundPosition,target.Root.position);
             world.PerformAction(action); return true;
         }
 
-        public void Interact()
+        /// <summary>auto=true 时只认地标：自动任务每 0.6s 调一次，若被路过的旅人对话框劫持会立刻重开而无法关闭。</summary>
+        public void Interact(bool auto = false)
         {
-            if (online != null) { InteractOnline(); return; }
+            if (online != null)
+            {
+                // 旅人委托与生活玩法在线同样可用；地标交互仍由服务端结算。
+                if (!auto && TownQuestHooks.TryInteract(world.HeroGroundPosition)) return;
+                if (!auto && LifeSystem.Instance != null && LifeSystem.Instance.TryInteract(world.HeroGroundPosition)) return;
+                InteractOnline(); return;
+            }
             if (!running) return;
             if (IsDead) { Revive(); return; }
             foreach (var item in landmarks)
@@ -304,22 +384,33 @@ namespace Lunhui
                 {
                     if (RealmMemoryCount()<3 || HasMapEnemies && (!MapBossDefeated || MapKills<4))
                     { notify(RealmMemoryCount()<3?"请先收集三份回忆":"请先净化四名山灵并击败守护者"); return; }
-                    if(currentSubmap==0)state.TreasureMask |= 1 << currentRealm; else state.SubmapTreasureMask |= 1 << MapKey;
-                    state.Coins+=800; state.Essence+=12; state.Ore+=20;
-                    AddExperience(120); notify("旅途珍藏 · 银两 +800 · 灵魄 +12");
+                    bool opened=currentSubmap==0?(state.TreasureMask&(1<<currentRealm))!=0:(state.SubmapTreasureMask&(1<<MapKey))!=0;
+                    int today=DateTime.UtcNow.DayOfYear;
+                    if(opened&&state.ChestDailyDay[MapKey]==today){ notify("今日宝箱已开启，明日再来"); return; }
+                    string source=opened?"chestDaily":"chest";
+                    if(opened)state.ChestDailyDay[MapKey]=today;
+                    else if(currentSubmap==0)state.TreasureMask |= 1 << currentRealm; else state.SubmapTreasureMask |= 1 << MapKey;
+                    double scale=LootScale();
+                    int coins=LootTable.DropAmount(source,0,scale);
+                    state.Coins+=coins; state.Essence+=LootTable.DropAmount(source,2,scale); state.Ore+=LootTable.DropAmount(source,1,scale);
+                    AddExperience(LootTable.DropAmount(source,3,scale));
+                    EquipItem drop=InventoryState.RollDrop(source,InventoryState.LootBonus(state));
+                    if(drop!=null&&lootView!=null)lootView.Spawn(item.Root.position+Vector3.up*.4f,drop);
+                    notify(opened?"旅途宝箱 · 今日小奖 · 银两 +"+coins:"旅途珍藏 · 银两 +"+coins);
+                    NotifyChapterReady();
                 }
                 else
                 {
                     if(currentSubmap==0)state.MemoryMask |= 1 << (item.Bit % 30); else state.SubmapMemories[MapKey] |= 1 << item.Bit;
-                    state.Coins+=100; AddExperience(35);
+                    state.Coins+=LootTable.DropAmount("memory",0,1); AddExperience(LootTable.DropAmount("memory",3,1));
                     notify(item.Title + " · 已收入回忆册");
                 }
                 item.Root.gameObject.SetActive(false); save(); return;
             }
-            if (online == null && TownQuestHooks.TryInteract(world.HeroGroundPosition)) return;
-            if (LifeSystem.Instance != null && LifeSystem.Instance.TryInteract(world.HeroGroundPosition)) return;
+            if (!auto && online == null && TownQuestHooks.TryInteract(world.HeroGroundPosition)) return;
+            if (!auto && LifeSystem.Instance != null && LifeSystem.Instance.TryInteract(world.HeroGroundPosition)) return;
             if (world.HeroGroundPosition.z>ExitZ)
-            { if(currentSubmap+1<RealmMapCatalog.Count(currentRealm))world.SetMap(currentRealm,currentSubmap+1);else world.SetRealm((currentRealm+1)%7); SetRealm(world.RealmIndex); notify("抵达 · " + world.MapName); return; }
+            { if(AdvanceJourney()){ SetRealm(world.RealmIndex); notify("抵达 · " + world.MapName); } return; }
             if (currentRealm==0&&currentSubmap==0)
             {
                 state.IntroComplete=true; save();
@@ -327,12 +418,48 @@ namespace Lunhui
             }
         }
 
+        /// <summary>走到出口后的前进判定：离线需要章节 gating 放行，director 缺失时保持旧行为。</summary>
+        private bool AdvanceJourney()
+        {
+            ChapterDirector chapters = Chapters;
+            if (currentSubmap + 1 < RealmMapCatalog.Count(currentRealm))
+            {
+                if (chapters != null && !chapters.IsMapUnlocked(currentRealm, currentSubmap + 1)) { notify("先开启本程宝箱"); return false; }
+                world.SetMap(currentRealm, currentSubmap + 1);
+                return true;
+            }
+            int nextRealm = (currentRealm + 1) % 7;
+            if (chapters != null && !chapters.IsRealmUnlocked(nextRealm))
+            {
+                int chapter = ChapterCatalog.ChapterOfRealm(currentRealm);
+                notify(chapter > 0 && chapters.IsChapterComplete(chapter) ? "章节首通可领取 · 打开章节页领取奖励" : "先开启本程宝箱");
+                return false;
+            }
+            world.SetRealm(nextRealm);
+            return true;
+        }
+
+        private void NotifyChapterReady()
+        {
+            ChapterDirector chapters = Chapters;
+            if (chapters == null) return;
+            int chapter = ChapterCatalog.ChapterOfRealm(currentRealm);
+            if (chapter <= 0 || currentSubmap != ChapterCatalog.LastSubmap(chapter)) return;
+            if (chapters.StateOf(chapter) == ChapterState.FirstClear) notify("章节首通可领取 · 打开章节页领取奖励");
+        }
+
         public void Revive()
         {
             if (online != null) { ReviveOnline(); return; }
             health=MaxHealth; world.Teleport(new Vector3(-.65f,.16f,0)); invulnerableUntil=clock+3;
-            world.SetMovementDisabled(false); notify("已在花径复苏");
-            foreach(var enemy in enemies) { enemy.Root.position=enemy.Spawn; enemy.Health=enemy.Maximum; enemy.Windup=0; enemy.Recovery=clock+2; enemy.Warning.gameObject.SetActive(false); enemy.Root.gameObject.SetActive(true);enemy.BossArt?.Revive(); }
+            world.SetMovementDisabled(false); notify(clock<weakUntil?"已在花径复苏 · 虚弱未散":"已在花径复苏");
+            foreach(var enemy in enemies)
+            {
+                if (WarlustIsSummon(enemy)) { enemy.Health=0; enemy.Respawn=float.PositiveInfinity; enemy.Root.gameObject.SetActive(false); continue; }
+                enemy.Root.position=enemy.Spawn; enemy.Health=enemy.Maximum; enemy.Windup=0; enemy.Recovery=clock+2; enemy.AttackCycle=0;
+                enemy.Warning.gameObject.SetActive(false); enemy.Root.gameObject.SetActive(true);enemy.BossArt?.Revive();
+            }
+            SummonReset();
         }
 
         private void Update()
@@ -362,6 +489,12 @@ namespace Lunhui
                 }
                 float distance=Vector3.Distance(world.HeroGroundPosition,enemy.Root.position);
                 float leash=Vector3.Distance(enemy.Spawn,world.HeroGroundPosition);
+                if(enemy.Boss&&BossIntroEnabled&&!enemy.Introduced)
+                {
+                    if(distance>16f)enemy.FarSeen=true;
+                    else if(enemy.FarSeen&&running&&!IsDead)PlayBossIntro(enemy);
+                }
+                if(clock<enemy.StunUntil){enemy.Beast?.Move(0);enemy.Guardian?.Move(0);enemy.BossArt?.Move(0);continue;}
                 if(enemy.Windup>0)
                 {
                     enemy.Windup-=dt;
@@ -375,7 +508,7 @@ namespace Lunhui
                             effects.Boss(enemy.Theme,enemy.AttackStyle,enemy.Warning.position,enemy.Warning.forward,enemy.Telegraph.Radius);
                             if(enemy.AttackStyle==1)enemy.Root.position=world.ConstrainPosition(enemy.Root.position+enemy.Warning.forward*7);
                         }
-                        if(hit)ReceiveDamage(enemy.Boss?MaxHealth*(enemy.Enraged?.28f:.21f):MaxHealth*.09f);
+                        if(hit)ReceiveEnemyDamage(WarlustKind(enemy),enemy.Boss,enemy.Enraged);
                         if (hit && enemy.Boss) ScreenFx.Shake(.16f, .22f);
                     }
                     continue;
@@ -428,8 +561,16 @@ namespace Lunhui
 
         private void ChooseAutoObjective()
         {
-            if(online!=null){ChooseOnlineObjective();return;}
-            autoEnemy = null; autoLandmark = null; autoPath.Clear(); autoPathIndex = 0;
+            autoEnemy = null; autoLandmark = null; autoNpc = null; autoPath.Clear(); autoPathIndex = 0; autoNpcAttempts = 0;
+            autoGuide = false; waitingForEncounter = false;
+            // 主城里先把今日委托接了：旅人只在主城可见，接完再清怪开箱。
+            var app = UnityEngine.Object.FindObjectOfType<PrototypeApp>();
+            if (app != null && app.WantsDailyQuest() && TownLife.FindNearestWalker(world.HeroGroundPosition, out var walker))
+            {
+                autoNpc = walker;
+                autoDestination = walker.position;
+            }
+            if (autoNpc == null && online != null) { ChooseOnlineObjective(); return; }
             // Clear combat first.  This also guarantees that the final chest
             // cannot be selected before its guardian has been defeated.
             float best = float.MaxValue;
@@ -447,7 +588,7 @@ namespace Lunhui
                     if (item.Root.gameObject.activeSelf) { autoLandmark = item; autoDestination = item.Root.position; break; }
                 }
             }
-            if (autoLandmark == null && autoEnemy == null)
+            if (autoLandmark == null && autoEnemy == null && autoNpc == null)
             {
                 autoStatus = "本区域任务已完成"; StopAutoQuest(false); return;
             }
@@ -458,7 +599,8 @@ namespace Lunhui
                 autoMarker.gameObject.SetActive(true);
             }
             BuildCurvedPath(world.HeroGroundPosition, autoDestination);
-            autoStatus = autoLandmark != null ? "前往 · " + autoLandmark.Title : "前往 · " + autoEnemy.Name;
+            autoStatus = autoNpc != null ? "前往接取委托 · " + autoNpc.name.Replace("旅人 · ", "")
+                : autoLandmark != null ? "前往 · " + autoLandmark.Title : "前往 · " + autoEnemy.Name;
         }
 
         private void BuildCurvedPath(Vector3 from, Vector3 to)
@@ -485,11 +627,30 @@ namespace Lunhui
                 if(Vector3.Distance(world.HeroGroundPosition,autoDestination)<2.8f)
                 {
                     world.SetMove(Vector2.zero);autoStatus="与情花交谈";
-                    if(clock>=autoActionAt){autoActionAt=clock+.6f;Interact();}
+                    if(clock>=autoActionAt){autoActionAt=clock+.6f;Interact(true);}
                     return;
                 }
             }
-            if (autoLandmark != null)
+            if (autoNpc != null)
+            {
+                if (!autoNpc.gameObject.activeInHierarchy) { ChooseAutoObjective(); return; }
+                autoDestination = autoNpc.position;
+                if (autoMarker) autoMarker.position = autoDestination + Vector3.up * .035f;
+                if (Vector3.Distance(world.HeroGroundPosition, autoDestination) < 3.0f)
+                {
+                    world.SetMove(Vector2.zero); autoStatus = "自动接取委托";
+                    if (clock >= autoActionAt)
+                    {
+                        autoActionAt = clock + 1.6f;
+                        var app = UnityEngine.Object.FindObjectOfType<PrototypeApp>();
+                        // 在线接委托是异步的，WantsDailyQuest 要等服务端回包才翻转，所以留几次重试。
+                        if (app == null || !app.WantsDailyQuest() || ++autoNpcAttempts > 4) ChooseAutoObjective();
+                        else app.AutoAcceptDaily();
+                    }
+                    return;
+                }
+            }
+            else if (autoLandmark != null)
             {
                 if (!autoLandmark.Root.gameObject.activeSelf) { ChooseAutoObjective(); return; }
                 autoDestination = autoLandmark.Root.position;
@@ -497,7 +658,7 @@ namespace Lunhui
                 if (Vector3.Distance(world.HeroGroundPosition, autoDestination) < 2.8f)
                 {
                     world.SetMove(Vector2.zero); autoStatus = "自动交互 · " + autoLandmark.Title;
-                    if (clock >= autoActionAt) { autoActionAt = clock + .6f; Interact(); }
+                    if (clock >= autoActionAt) { autoActionAt = clock + .6f; Interact(true); }
                     if (!autoLandmark.Root.gameObject.activeSelf) ChooseAutoObjective();
                     return;
                 }
@@ -541,10 +702,38 @@ namespace Lunhui
                 if (WarlustPerfectDodge()) return;
                 Float(world.HeroPosition,"闪避",new Color(.65f,.9f,1));return;
             }
-            if(clock<shieldUntil)damage*=.35f;
             health=Mathf.Max(0,health-damage);lastDamage=clock;
+            world.HeroArt?.HitStun(.18f);
             Float(world.HeroPosition,"-"+Mathf.RoundToInt(damage),new Color(1,.42f,.45f));
-            if(IsDead){WarlustCancelPlayerMove();reviveAt=clock+4;world.SetMovementDisabled(true);notify("暂歇片刻 · 正在返回花径");}
+            if(IsDead)Die();
+        }
+        /// <summary>敌人原始伤害 → 防御减伤 + 守势 + 虚弱，系数全部来自 combat.json。</summary>
+        private void ReceiveEnemyDamage(int kind,bool boss,bool enraged)
+        {
+            DayNightCycle cycle=DayNightCycle.Instance;
+            double nightScale=cycle!=null&&cycle.IsNight?GameplayConfig.combat.nightEnemyAttackScale:1.0;
+            double enrageScale=boss&&enraged?GameplayConfig.combat.bossEnrageDamageScale:1.0;
+            double raw=CombatMath.EnemyRawDamage(state.Level,kind,boss,nightScale,enrageScale);
+            double guard=clock<shieldUntil?GuardScale:0.0;
+            ReceiveDamage(CombatMath.EnemyHitDamage(raw,Defense,guard,clock<weakUntil));
+        }
+        /// <summary>掉落倍率 = 轮回倍率 × 夜间加成。</summary>
+        private double LootScale()
+        {
+            DayNightCycle cycle=DayNightCycle.Instance;
+            double night=cycle!=null&&cycle.IsNight?GameplayConfig.combat.nightLootScale:1.0;
+            return ChapterCatalog.NgScale(state.NgLevel)*night;
+        }
+        private void Die()
+        {
+            int penalty=Mathf.RoundToInt(state.Coins*(float)GameplayConfig.combat.deathCoinPenalty);
+            state.Coins=Mathf.Max(0,state.Coins-penalty);
+            weakUntil=clock+(float)GameplayConfig.combat.deathWeakSeconds;
+            WarlustCancelPlayerMove();
+            reviveAt=clock+(float)GameplayConfig.combat.reviveSeconds;
+            world.SetMovementDisabled(true);
+            notify(penalty>0?"力竭倒下 · 银两 -"+penalty+" · 稍后返回花径":"力竭倒下 · 稍后返回花径");
+            save();
         }
         private void Damage(Enemy enemy,float damage,bool pet)
         {
@@ -568,8 +757,21 @@ namespace Lunhui
                 }
             }
             amplifiedDamage=WarlustAbsorbShield(enemy,amplifiedDamage);
+            bool wasEnraged=enemy.Enraged;
             enemy.Health=Mathf.Max(0,enemy.Health-amplifiedDamage);
+            if (!pet)
+            {
+                // 受击硬直：敌人原地停 0.18 秒，守护者模型同步冻结动画。
+                enemy.StunUntil=clock+.18f;
+                enemy.Guardian?.HitStun(.18f);
+            }
             if (!pet) WarlustOnHit(enemy);
+            if (enemy.Boss && !wasEnraged && enemy.Enraged)
+            {
+                effects.Enrage(enemy.Root.position,enemy.Theme);
+                notify(enemy.Name + " · 狂怒");
+                if (online == null) { CombatAudio.Enrage(); ScreenFx.Shake(.12f,.5f); ScreenFx.SlowMo(.2f,.35f); }
+            }
             if (online == null) CombatAudio.Hit(enemy.Boss);
             if (online == null) ScreenFx.Shake(enemy.Boss ? .10f : .035f, .12f);
             effects.Impact(enemy.Root.position,pet);
@@ -581,31 +783,51 @@ namespace Lunhui
                 effects.Skill(state.Career,"ultimate",world.HeroGroundPosition,enemy.Root.position);
             }
             bool critical=online==null && !pet && warlustCriticalText;
-            if (critical) damageText="暴击 " + damageText;
+            if (critical)
+            {
+                damageText="暴击 " + damageText;
+                effects.Critical(enemy.Root.position,enemy.Boss);
+                if (online == null) CombatAudio.Critical();
+            }
+            if (finisher || critical) ScreenFx.SlowMo(.05f,.08f);
             Float(enemy.Root.position+Vector3.up*(enemy.Boss?3.6f:1.7f),damageText,critical?warlustGold:pet?new Color(.58f,1,.84f):new Color(1,.89f,.55f));
             if(enemy.Alive)return;
             enemy.Warning.gameObject.SetActive(false);enemy.Respawn=clock+(enemy.Boss?2:35);
             if(enemy.Boss)enemy.BossArt?.Die();else enemy.Root.gameObject.SetActive(false);
             bool elite=WarlustElite(enemy);
             bool summon=WarlustIsSummon(enemy);
+            string source=enemy.Boss?"boss":summon?"summon":elite?"elite":"normal";
+            double scale=LootScale();
+            int coins=LootTable.DropAmount(source,0,scale);
             if(!summon)
             {
                 if(currentSubmap==0)state.RealmKills[currentRealm]++;else state.SubmapKills[MapKey]++;
-                state.Coins+=enemy.Boss?400:elite?180:60;state.Ore+=enemy.Boss?12:2;
+                if(elite||enemy.Boss)state.DailyEliteKills++;else state.DailyNormalKills++;
+                state.Coins+=coins;state.Ore+=LootTable.DropAmount(source,1,scale);state.Essence+=LootTable.DropAmount(source,2,scale);
+                EquipItem drop=InventoryState.RollDrop(source,InventoryState.LootBonus(state));
+                if(drop!=null&&lootView!=null)lootView.Spawn(enemy.Root.position,drop);
             }
             else enemy.Respawn=float.PositiveInfinity;
-            if(enemy.Boss){if(currentSubmap==0)state.BossMask|=1<<currentRealm;else state.SubmapBossMask|=1<<MapKey;state.Essence+=8;notify("守卫已安息 · 远处的宝箱可以开启了");}
-            else notify(summon?"小鬼消散":elite?"精锐山灵已净化 · 银两 +180 · 经验 +25":"山灵已净化 · 银两 +60 · 经验 +25");
-            AddExperience(enemy.Boss?160:summon?5:25);save();
+            if(enemy.Boss){if(currentSubmap==0)state.BossMask|=1<<currentRealm;else state.SubmapBossMask|=1<<MapKey;notify("守卫已安息 · 远处的宝箱可以开启了");}
+            else notify(summon?"小鬼消散":elite?"精锐山灵已净化 · 银两 +"+coins:"山灵已净化 · 银两 +"+coins);
+            AddExperience(LootTable.DropAmount(source,3,scale));save();
         }
-        private void AddExperience(int amount)
+        public void AddExperience(int amount)
         {
             state.Experience+=amount;
             while(state.Level<120 && state.Experience>=ExperienceRequired)
             {
                 state.Experience-=ExperienceRequired;state.Level++;health=MaxHealth;notify("境界提升 · 等级 "+state.Level);
                 if (online == null) CombatAudio.LevelUp();
+                effects?.LevelUp(world.HeroGroundPosition);
+                Float(world.HeroPosition+Vector3.up*.5f,"境界提升 · "+state.Level+" 级",new Color(1,.84f,.42f));
+                LeveledUp?.Invoke(state.Level);
             }
+        }
+        private bool CollectLoot(EquipItem item)
+        {
+            if(!InventoryState.Add(state,item)){notify("背包已满 · "+InventoryState.Name(item)+" 留在原地");return false;}
+            notify("获得 "+InventoryState.Name(item));save();return true;
         }
         private int RealmMemoryCount()
         {int mask=currentSubmap==0?state.MemoryMask>>(Mathf.Max(0,currentRealm)*3):state.SubmapMemories[MapKey];int count=0;for(int i=0;i<3;i++)if((mask&(1<<i))!=0)count++;return count;}
@@ -623,8 +845,16 @@ namespace Lunhui
             enemy.Health=enemy.Maximum;enemy.Recovery=clock+1;
             if(boss){enemy.BossArt=BossVisual.Create(root,currentRealm);}
             else {enemy.Beast=MonsterVisual.Create(root,monsterVariant);root.localScale=Vector3.one*1.22f;}
-            var tint=new MaterialPropertyBlock();tint.SetColor("_Color",boss?new Color(.63f,.72f,.82f):currentRealm==1?new Color(.6f,.64f,.61f):new Color(.45f,.65f,.72f));
-            if(!boss)foreach(var renderer in root.GetComponentsInChildren<Renderer>())renderer.SetPropertyBlock(tint);
+            var tint=new MaterialPropertyBlock();
+            Color mark=boss?new Color(.63f,.72f,.82f):currentRealm==1?new Color(.6f,.64f,.61f):new Color(.45f,.65f,.72f);
+            // 与材质原色混合而不是直接覆盖：覆盖会把所有敌人刷成同一个灰绿/青蓝，
+            // 模型自带的配色（焰角小鬼的玫红、地精的草绿、灵狼的灰）全部丢失。
+            if(!boss)foreach(var renderer in root.GetComponentsInChildren<Renderer>())
+            {
+                Color baseColor=renderer.sharedMaterial!=null?renderer.sharedMaterial.color:Color.white;
+                tint.SetColor("_Color",Color.Lerp(baseColor,mark,.3f));
+                renderer.SetPropertyBlock(tint);
+            }
             if(boss)
             {enemy.Warning=new GameObject("Boss attack telegraph").transform;enemy.Warning.SetParent(content,false);enemy.Telegraph=enemy.Warning.gameObject.AddComponent<BossTelegraph>();}
             else enemy.Warning=Ring(content,"Enemy attack area",2.3f,threatMaterial);
@@ -652,14 +882,14 @@ namespace Lunhui
             backRect.anchorMin = Vector2.zero; backRect.anchorMax = new Vector2(1, .25f);
             backRect.offsetMin = backRect.offsetMax = Vector2.zero;
             var back = backObject.GetComponent<Image>();
-            back.color = new Color32(10, 20, 24, 230); back.raycastTarget = false;
+            back.color = new Color32(236,222,196,240); back.raycastTarget = false;
             var fillObject = new GameObject("生命值", typeof(RectTransform), typeof(Image));
             fillObject.transform.SetParent(backRect, false);
             var fillRect = fillObject.GetComponent<RectTransform>();
             fillRect.anchorMin = Vector2.zero; fillRect.anchorMax = Vector2.one;
             fillRect.offsetMin = new Vector2(0, 1); fillRect.offsetMax = new Vector2(0, -1);
             var fill = fillObject.GetComponent<Image>();
-            fill.color = enemy.Boss ? new Color32(231, 94, 105, 255) : new Color32(105, 220, 164, 255);
+            fill.color = enemy.Boss ? new Color32(210,92,74,255) : new Color32(92,196,120,255);
             fill.raycastTarget = false;
             var labelObject = new GameObject("名称与生命", typeof(RectTransform), typeof(Text), typeof(Outline));
             labelObject.transform.SetParent(rect, false);
@@ -720,7 +950,7 @@ namespace Lunhui
             var ring=Ring(root,"Keepsake marker",chest?1.2f:.7f,chest?treasureMaterial:memoryMaterial);ring.localPosition=Vector3.up*.04f;
             bool collected=currentSubmap==0?((chest?state.TreasureMask:state.MemoryMask)&(1<<bit))!=0:
                 chest?(state.SubmapTreasureMask&(1<<MapKey))!=0:(state.SubmapMemories[MapKey]&(1<<bit))!=0;
-            root.gameObject.SetActive(!collected);
+            root.gameObject.SetActive(!collected||chest&&state.ChestDailyDay[MapKey]!=DateTime.UtcNow.DayOfYear);
             landmarks.Add(new Landmark{Root=root,Bit=bit,Title=title,Chest=chest});
         }
         private Transform Ring(Transform parent,string name,float radius,Material material)

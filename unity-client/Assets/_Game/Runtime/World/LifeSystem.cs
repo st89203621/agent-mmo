@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using Lunhui.Protocol;
+using Lunhui.Rules;
 using UnityEngine;
 
 namespace Lunhui
@@ -10,21 +13,22 @@ namespace Lunhui
         {
             public string Name;
             public int Rarity;
-            public string RealmName;
         }
 
         public sealed class Recipe
         {
+            public string Id;
             public string Name;
             public string Desc;
             public int FishCost;
             public int HerbCost;
             public int BuffType;
-            public string BuffText;
+            public float BuffSeconds;
         }
 
         public sealed class Achievement
         {
+            public string Id;
             public string Name;
             public string Desc;
             public int RewardCoins;
@@ -32,56 +36,67 @@ namespace Lunhui
 
         public static LifeSystem Instance { get; private set; }
         public event Action Changed;
+        /// <summary>只在库存/成就等数据真正变化时触发，页面据此重建；料理倒计时与钓鱼阶段不触发。</summary>
+        public event Action DataChanged;
         public event Action FishingStarted;
         public event Action CookingRequested;
 
-        public static readonly Recipe[] Recipes =
-        {
-            new Recipe { Name = "清露鱼汤", Desc = "晨露煨鲜，汤清味长。", FishCost = 2, HerbCost = 1, BuffType = 1, BuffText = "攻击 +20% · 五分钟" },
-            new Recipe { Name = "百花糕", Desc = "揉草香入糕，踏花如飞。", FishCost = 0, HerbCost = 3, BuffType = 2, BuffText = "移速 +12% · 五分钟" },
-            new Recipe { Name = "枫糖烤鱼", Desc = "枫糖薄裹，慢火炙香。", FishCost = 3, HerbCost = 1, BuffType = 3, BuffText = "每秒回复 1.5% 气血 · 五分钟" }
-        };
+        // 鱼群、食谱与成就都来自 config/gameplay/life.json；静态初始化阶段 Unity 禁止 Resources.Load，所以一律首次访问时再构建。
+        private static FishDef[][] shoals;
+        private static Recipe[] recipes;
+        private static Achievement[] achievements;
 
-        public static readonly Achievement[] Achievements =
+        private static void BuildTables()
         {
-            new Achievement { Name = "初试钓竿", Desc = "钓得一尾游鱼。", RewardCoins = 100 },
-            new Achievement { Name = "鱼谱初成", Desc = "鱼谱录入三种游鱼。", RewardCoins = 300 },
-            new Achievement { Name = "百鱼之友", Desc = "累计钓得十尾游鱼。", RewardCoins = 500 },
-            new Achievement { Name = "采药入山", Desc = "累计采得十株灵草。", RewardCoins = 300 },
-            new Achievement { Name = "烟火人间", Desc = "亲手制成三份料理。", RewardCoins = 400 },
-            new Achievement { Name = "守护之人", Desc = "击败一位大区守护者。", RewardCoins = 600 }
-        };
-
-        private static FishDef[] Shoal(int realm, string common, string uncommon, string rare)
-        {
-            string region = RealmMapCatalog.RegionNames[realm];
-            return new[]
+            GameplayConfig.EnsureLoaded();
+            LifeConfig life = GameplayConfig.life;
+            int realmCount = RealmMapCatalog.RegionNames.Length;
+            shoals = new FishDef[realmCount][];
+            for (int realm = 0; realm < realmCount; realm++)
             {
-                new FishDef { Name = common, Rarity = 0, RealmName = region },
-                new FishDef { Name = uncommon, Rarity = 1, RealmName = region },
-                new FishDef { Name = rare, Rarity = 2, RealmName = region }
-            };
+                var fish = new List<FishDef>();
+                foreach (Lunhui.Rules.FishDef def in life.fish)
+                    if (def.realm == realm) fish.Add(new FishDef { Name = def.name, Rarity = def.rarity });
+                shoals[realm] = fish.ToArray();
+            }
+            recipes = new Recipe[life.recipes.Length];
+            for (int i = 0; i < recipes.Length; i++)
+            {
+                RecipeDef def = life.recipes[i];
+                recipes[i] = new Recipe
+                {
+                    Id = def.id, Name = def.name, Desc = def.desc,
+                    FishCost = def.fishCost, HerbCost = def.herbCost,
+                    BuffType = def.buffType, BuffSeconds = (float)def.buffSeconds
+                };
+            }
+            achievements = new Achievement[life.achievements.Length];
+            for (int i = 0; i < achievements.Length; i++)
+            {
+                AchievementDef def = life.achievements[i];
+                achievements[i] = new Achievement { Id = def.id, Name = def.name, Desc = def.desc, RewardCoins = def.rewardCoins };
+            }
         }
 
-        private static readonly FishDef[][] shoals =
+        public static Recipe[] Recipes { get { if (recipes == null) BuildTables(); return recipes; } }
+        public static Achievement[] Achievements { get { if (achievements == null) BuildTables(); return achievements; } }
+        private static FishDef[][] Shoals { get { if (shoals == null) BuildTables(); return shoals; } }
+
+        public static FishDef[] FishFor(int realm) => realm >= 0 && realm < Shoals.Length ? Shoals[realm] : Array.Empty<FishDef>();
+
+        private static FishDef FishAt(int realm, int rarity)
         {
-            Shoal(0, "樱川鲫", "花瓣鱼", "映月鲤"),
-            Shoal(1, "竹涧鲦", "青篁鳜", "听雨银鳞"),
-            Shoal(2, "沙汀鲻", "潮纹鲈", "沧海珠鲷"),
-            Shoal(3, "枫溪鳊", "丹叶鲑", "流霞锦鲤"),
-            Shoal(4, "寒潭鲫", "霜须鳕", "雪魄玉鳟"),
-            Shoal(5, "烟泽鳅", "紫荇鲂", "浮梦金鳝"),
-            Shoal(6, "石泉鲴", "星斑鳜", "云阙龙鲤")
-        };
+            foreach (FishDef fish in FishFor(realm)) if (fish.Rarity == rarity) return fish;
+            return null;
+        }
 
-        public static FishDef[] FishFor(int realm) => realm >= 0 && realm < shoals.Length ? shoals[realm] : Array.Empty<FishDef>();
-
-        private const string FishProgress = "@fish=";
-        private const string HerbProgress = "@herb=";
         private const float Ground = .16f;
+        private const float HerbSide = 9f;
         private static readonly Vector3 stove = new Vector3(2.4f, Ground, 3.4f);
+        private static readonly NativeLifeState EmptyLife = new NativeLifeState();
         private readonly Vector3[] docks = new Vector3[2];
         private readonly GameObject[] plants = new GameObject[3];
+        private readonly float[] herbRespawnAt = new float[3];
         private PrototypeWorld world;
         private AdventureCombat combat;
         private PrototypeState state;
@@ -92,10 +107,17 @@ namespace Lunhui
         private int realm = -1, submap = -1, dockCount;
         private bool bossCompleted;
         private float pollRemaining, phaseRemaining;
+        private int onlineBuffType;
+        private float onlineBuffRemaining;
 
+        private NativeGameClient Client => combat != null ? combat.LifeOnline : null;
+        private bool Online => Client != null;
+        private NativeLifeState OnlineState => Client != null && Client.Life != null ? Client.Life : EmptyLife;
         private bool Offline => world != null && combat != null && combat.LifeOffline && state != null;
-        public int ActiveBuffType => Offline && state.FoodBuffRemaining > 0f ? state.FoodBuff : 0;
-        public float BuffRemainingSeconds => ActiveBuffType != 0 ? state.FoodBuffRemaining : 0f;
+        private bool Ready => world != null && combat != null && (Offline || Online);
+        public int ActiveBuffType => Online ? (onlineBuffRemaining > 0f ? onlineBuffType : 0)
+            : Offline && state.FoodBuffRemaining > 0f ? state.FoodBuff : 0;
+        public float BuffRemainingSeconds => Online ? Mathf.Max(0f, onlineBuffRemaining) : Offline ? state.FoodBuffRemaining : 0f;
         public static float WorldSpeedMultiplier => Instance != null && Instance.ActiveBuffType == 2 ? 1.12f : 1f;
         public static bool AttackBuffActive => Instance != null && Instance.ActiveBuffType == 1;
         public static bool RegenBuffActive => Instance != null && Instance.ActiveBuffType == 3;
@@ -132,88 +154,165 @@ namespace Lunhui
             phaseRemaining = 0f;
             bossCompleted = state != null && state.BossMask != 0;
             pollRemaining = .5f;
+            SyncOnlineBuff();
             SyncMap();
             Changed?.Invoke();
         }
 
-        public bool FishKnown(string name) => state != null && !string.IsNullOrEmpty(name) && name[0] != '@' && state.FishSpecies.Contains(name);
-        public int FishStock => state != null ? state.FishStock : 0;
-        public int Herbs => state != null ? state.Herbs : 0;
+        /// <summary>在线重新拉取生活存档；页面打开时调用，保证显示的是服务端最新值。</summary>
+        public void RefreshOnline()
+        {
+            var client = Client;
+            if (client == null) return;
+            RunOnline(async () => { await client.RefreshLife(); return client.Life; });
+        }
+
+        private void SyncOnlineBuff()
+        {
+            if (!Online) return;
+            onlineBuffType = OnlineState.FoodBuff;
+            onlineBuffRemaining = OnlineState.FoodBuffRemaining > 0 ? (float)OnlineState.FoodBuffRemaining : 0f;
+        }
+
+        private async void RunOnline(Func<Task<NativeLifeState>> call, Func<NativeLifeState, string> message = null)
+        {
+            var client = Client;
+            if (client == null) return;
+            try
+            {
+                var result = await call();
+                if (Client != client) return;
+                SyncOnlineBuff();
+                string text = message != null ? message(result) : "";
+                if (!string.IsNullOrEmpty(text)) notify?.Invoke(text);
+            }
+            catch (Exception exception) { if (Client == client) notify?.Invoke(exception.Message); }
+            Changed?.Invoke();
+            DataChanged?.Invoke();
+        }
+
+        public bool FishKnown(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name[0] == '@') return false;
+            return Online ? OnlineState.FishSpecies.Contains(name) : state != null && state.FishSpecies.Contains(name);
+        }
+
+        public int FishStock => Online ? OnlineState.FishStock : state != null ? state.FishStock : 0;
+        public int Herbs => Online ? OnlineState.Herbs : state != null ? state.Herbs : 0;
 
         public int DistinctFish
         {
             get
             {
-                if (state == null) return 0;
                 int count = 0;
-                foreach (FishDef[] shoal in shoals)
+                foreach (FishDef[] shoal in Shoals)
                     foreach (FishDef fish in shoal)
                         if (FishKnown(fish.Name)) count++;
                 return count;
             }
         }
 
-        // The two reserved list entries persist achievement progress independently of spendable stock.
-        private int Progress(string prefix, int floor)
-        {
-            int count = Mathf.Clamp(floor, 0, 10);
-            foreach (string entry in state.FishSpecies)
-                if (entry != null && entry.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(entry.Substring(prefix.Length), out int value))
-                    count = Mathf.Max(count, Mathf.Clamp(value, 0, 10));
-            return count;
-        }
-
-        private void Advance(string prefix, int floor)
-        {
-            int value = Mathf.Min(10, Progress(prefix, floor) + 1);
-            List<string> entries = state.FishSpecies;
-            for (int i = entries.Count - 1; i >= 0; i--)
-                if (entries[i] != null && entries[i].StartsWith(prefix, StringComparison.Ordinal)) entries.RemoveAt(i);
-            entries.Add(prefix + value.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        }
-
+        /// <summary>成就判定只用累计量，与服务端 NativeLifeService 的同一套阈值保持一致。</summary>
         public bool Completed(int index)
         {
+            if (Online)
+            {
+                var life = OnlineState;
+                switch (index)
+                {
+                    case 0: return life.FishTotal >= 1;
+                    case 1: return DistinctFish >= 3;
+                    case 2: return life.FishTotal >= 10;
+                    case 3: return life.HerbTotal >= 10;
+                    case 4: return life.CookCount >= 3;
+                    case 5: return OnlineBossDefeated;
+                    default: return false;
+                }
+            }
             if (state == null) return false;
             switch (index)
             {
-                case 0: return DistinctFish > 0 || Progress(FishProgress, state.FishStock) >= 1;
+                case 0: return state.FishTotal >= 1;
                 case 1: return DistinctFish >= 3;
-                case 2: return Progress(FishProgress, state.FishStock) >= 10;
-                case 3: return Progress(HerbProgress, state.Herbs) >= 10;
+                case 2: return state.FishTotal >= 10;
+                case 3: return state.HerbTotal >= 10;
                 case 4: return state.CookCount >= 3;
                 case 5: return state.BossMask != 0;
                 default: return false;
             }
         }
 
-        public bool Claimed(int index) => state != null && index >= 0 && index < Achievements.Length && (state.AchievementClaimed & (1 << index)) != 0;
+        private bool OnlineBossDefeated
+        {
+            get
+            {
+                var snapshot = Client?.Snapshot;
+                return snapshot != null && (snapshot.BossMask != 0 || snapshot.SubmapBossDefeated);
+            }
+        }
+
+        public bool Claimed(int index)
+        {
+            if (index < 0 || index >= Achievements.Length) return false;
+            int mask = Online ? OnlineState.AchievementClaimed : state != null ? state.AchievementClaimed : 0;
+            return (mask & (1 << index)) != 0;
+        }
 
         public void Claim(int index)
         {
-            if (!Offline || !Completed(index) || Claimed(index)) return;
+            if (index < 0 || index >= Achievements.Length || Claimed(index) || !Completed(index)) return;
+            if (Online)
+            {
+                var client = Client;
+                string name = Achievements[index].Name;
+                RunOnline(() => client.ClaimLifeAchievement(index), result => result.Accepted ? "成就达成 · " + name : result.Message);
+                return;
+            }
+            if (!Offline) return;
             state.AchievementClaimed |= 1 << index;
-            AddCoins(Achievements[index].RewardCoins);
+            string id = Achievements[index].Id;
+            AddCoins(LootTable.AchievementReward(id, false));
+            state.Essence += LootTable.AchievementReward(id, true);
             save?.Invoke();
             Changed?.Invoke();
+            DataChanged?.Invoke();
         }
 
         private void AddCoins(int amount) => state.Coins = Mathf.Min(state.Coins, int.MaxValue - amount) + amount;
 
-        public bool CanCook(Recipe recipe) => Offline && recipe != null && Array.IndexOf(Recipes, recipe) >= 0 && state.FishStock >= recipe.FishCost && state.Herbs >= recipe.HerbCost;
+        public bool CanCook(Recipe recipe)
+        {
+            if (recipe == null || Array.IndexOf(Recipes, recipe) < 0) return false;
+            if (Online) return OnlineState.FishStock >= recipe.FishCost && OnlineState.Herbs >= recipe.HerbCost;
+            return Offline && state.FishStock >= recipe.FishCost && state.Herbs >= recipe.HerbCost;
+        }
 
         public bool Cook(Recipe recipe)
         {
             if (!CanCook(recipe)) return false;
-            state.FishStock -= recipe.FishCost;
+            if (Online)
+            {
+                var client = Client;
+                RunOnline(() => client.CookRecipe(recipe.Id), result => result.Accepted ? recipe.Name + "已成" : result.Message);
+                return true;
+            }
+            int cost = recipe.FishCost;
+            for (int rarity = 0; rarity < 3 && cost > 0; rarity++)
+            {
+                int take = Mathf.Min(cost, state.FishStockByRarity[rarity]);
+                state.FishStockByRarity[rarity] -= take;
+                cost -= take;
+            }
+            state.FishStock = state.FishStockByRarity[0] + state.FishStockByRarity[1] + state.FishStockByRarity[2];
             state.Herbs -= recipe.HerbCost;
             state.CookCount = Mathf.Min(state.CookCount, int.MaxValue - 1) + 1;
             state.FoodBuff = recipe.BuffType;
-            state.FoodBuffRemaining = 300f;
+            state.FoodBuffRemaining = recipe.BuffSeconds;
             bool firstMilestone = state.CookCount == 3 && Completed(4);
             save?.Invoke();
             notify?.Invoke(firstMilestone ? recipe.Name + "已成 · 烟火人间" : recipe.Name + "已成");
             Changed?.Invoke();
+            DataChanged?.Invoke();
             return true;
         }
 
@@ -222,7 +321,7 @@ namespace Lunhui
         private Activity FindAction(Vector3 hero, out int plant)
         {
             plant = -1;
-            if (!Offline) return Activity.None;
+            if (!Ready) return Activity.None;
             if (props == null || realm != world.RealmIndex || submap != combat.LifeSubmap) SyncMap();
             if (props == null) return Activity.None;
             for (int i = 0; i < dockCount; i++)
@@ -260,13 +359,17 @@ namespace Lunhui
                     return true;
                 case Activity.Gather:
                     plants[plant].SetActive(false);
-                    Advance(HerbProgress, state.Herbs);
-                    state.Herbs = Mathf.Min(state.Herbs, int.MaxValue - 1) + 1;
-                    if (state.HerbTotal < int.MaxValue) state.HerbTotal++;
+                    herbRespawnAt[plant] = Time.time + (float)GameplayConfig.life.herbRespawnSeconds;
+                    if (Online) { GatherOnline(); return true; }
+                    if (!Offline) return true;
+                    int gathered = 1 + (DayNightCycle.Instance != null && DayNightCycle.Instance.IsRaining ? GameplayConfig.life.rainHerbBonus : 0);
+                    state.Herbs = Mathf.Min(state.Herbs, int.MaxValue - gathered) + gathered;
+                    if (state.HerbTotal < int.MaxValue) state.HerbTotal += gathered;
                     AddCoins(10);
                     save?.Invoke();
-                    notify?.Invoke("采得灵草 · 银两 +10");
+                    notify?.Invoke("采得灵草 ×" + gathered + " · 银两 +10");
                     Changed?.Invoke();
+                    DataChanged?.Invoke();
                     return true;
                 default:
                     return false;
@@ -275,7 +378,7 @@ namespace Lunhui
 
         public void BeginFishing()
         {
-            if (Offline && FindAction(world.HeroGroundPosition, out _) == Activity.Fish) StartCast();
+            if (Ready && FindAction(world.HeroGroundPosition, out _) == Activity.Fish) StartCast();
         }
 
         private void StartCast()
@@ -300,23 +403,66 @@ namespace Lunhui
 
         public void Reel()
         {
-            if (!Offline || !FishingActive) return;
+            if (!FishingActive || world == null || combat == null) return;
             if (realm != world.RealmIndex || submap != combat.LifeSubmap) { SyncMap(); return; }
             if (FishingState == 1) { SetPhase(4, "收线太早，鱼儿还未上钩", 2.2f); return; }
             if (FishingState != 2) { CloseFishing(); return; }
-            int draw = UnityEngine.Random.Range(0, 100);
-            int rarity = draw < 65 ? 0 : draw < 93 ? 1 : 2;
-            FishDef fish = shoals[realm][rarity];
-            int coins = rarity == 0 ? 20 : rarity == 1 ? 60 : 150;
-            Advance(FishProgress, state.FishStock);
-            state.FishStock = Mathf.Min(99, state.FishStock + 1);
+            if (Online) { ReelOnline(); return; }
+            if (!Offline) { CloseFishing(); return; }
+            DayNightCycle cycle = DayNightCycle.Instance;
+            int rarity = LootTable.RollFishRarity(cycle != null && cycle.IsRaining, UnityEngine.Random.value);
+            FishDef fish = FishAt(realm, rarity);
+            if (fish == null) { CloseFishing(); return; }
+            if (state.FishStockByRarity == null || state.FishStockByRarity.Length != 3) state.FishStockByRarity = new int[3];
+            state.FishStockByRarity[rarity] = Mathf.Min(99, state.FishStockByRarity[rarity] + 1);
+            state.FishStock = state.FishStockByRarity[0] + state.FishStockByRarity[1] + state.FishStockByRarity[2];
             if (state.FishTotal < int.MaxValue) state.FishTotal++;
             if (!FishKnown(fish.Name)) state.FishSpecies.Add(fish.Name);
-            AddCoins(coins);
-            string hint = "钓得" + fish.Name + " · 银两 +" + coins;
+            string hint = "钓得" + fish.Name + " · 已收入鱼篓";
             SetPhase(3, hint, 2.2f);
             save?.Invoke();
             notify?.Invoke(hint);
+            DataChanged?.Invoke();
+        }
+
+        private async void ReelOnline()
+        {
+            var client = Client;
+            try
+            {
+                var result = await client.ReelFish(realm);
+                if (Client != client) return;
+                SyncOnlineBuff();
+                if (!result.Accepted || string.IsNullOrEmpty(result.LastFishName))
+                {
+                    SetPhase(4, string.IsNullOrEmpty(result.Message) ? "水纹渐散，游鱼已去" : result.Message, 2.2f);
+                    return;
+                }
+                string hint = "钓得" + result.LastFishName + " · 已收入鱼篓";
+                SetPhase(3, hint, 2.2f);
+                notify?.Invoke(hint);
+                DataChanged?.Invoke();
+            }
+            catch (Exception exception)
+            {
+                if (Client == client) SetPhase(4, exception.Message, 2.2f);
+            }
+        }
+
+        private async void GatherOnline()
+        {
+            var client = Client;
+            int before = OnlineState.Herbs;
+            try
+            {
+                var result = await client.GatherHerb(realm);
+                if (Client != client) return;
+                SyncOnlineBuff();
+                notify?.Invoke(result.Accepted ? "采得灵草 ×" + Mathf.Max(1, result.Herbs - before) : result.Message);
+            }
+            catch (Exception exception) { if (Client == client) notify?.Invoke(exception.Message); }
+            Changed?.Invoke();
+            DataChanged?.Invoke();
         }
 
         private void Update()
@@ -332,6 +478,25 @@ namespace Lunhui
                     bossCompleted = state.BossMask != 0;
                     Changed?.Invoke();
                 }
+                if (Ready)
+                    for (int i = 0; i < plants.Length; i++)
+                        if (plants[i] != null && !plants[i].activeSelf && herbRespawnAt[i] > 0f && Time.time >= herbRespawnAt[i])
+                        { plants[i].SetActive(true); herbRespawnAt[i] = 0f; }
+            }
+            if (Online)
+            {
+                if (onlineBuffType != 0 && onlineBuffRemaining > 0f)
+                {
+                    onlineBuffRemaining = Mathf.Max(0f, onlineBuffRemaining - dt);
+                    if (onlineBuffRemaining <= 0f)
+                    {
+                        onlineBuffType = 0;
+                        notify?.Invoke("料理效果已消散");
+                        Changed?.Invoke();
+                    }
+                }
+                AdvanceFishing(dt);
+                return;
             }
             if (!Offline) return;
             if (state.FoodBuff != 0)
@@ -347,6 +512,11 @@ namespace Lunhui
                 }
                 else if (previous != Mathf.CeilToInt(state.FoodBuffRemaining)) Changed?.Invoke();
             }
+            AdvanceFishing(dt);
+        }
+
+        private void AdvanceFishing(float dt)
+        {
             while (FishingActive && dt >= phaseRemaining)
             {
                 dt -= phaseRemaining;
@@ -359,7 +529,7 @@ namespace Lunhui
 
         private void SyncMap()
         {
-            if (!Offline)
+            if (!Ready)
             {
                 if (props != null) ClearMap();
                 CloseFishing();
@@ -370,7 +540,7 @@ namespace Lunhui
             if (props != null && realm == nextRealm && submap == nextSubmap) return;
             ClearMap();
             CloseFishing();
-            if (nextRealm < 0 || nextRealm >= shoals.Length || nextSubmap < 0 || nextSubmap >= RealmMapCatalog.Count(nextRealm)) return;
+            if (nextRealm < 0 || nextRealm >= Shoals.Length || nextSubmap < 0 || nextSubmap >= RealmMapCatalog.Count(nextRealm)) return;
             realm = nextRealm;
             submap = nextSubmap;
             EnsureMaterials();
@@ -386,16 +556,45 @@ namespace Lunhui
             else docks[0] = new Vector3(0f, Ground, 75.2f);
             for (int i = 0; i < dockCount; i++) BuildDock(docks[i]);
             Vector3[] route = RealmMapCatalog.MainRoute(realm, submap);
+            PointDef[] enemyPoints = RealmMapCatalog.Region(realm).enemyPoints;
             for (int i = 0; i < plants.Length; i++)
+                plants[i] = BuildHerb(HerbPosition(route, enemyPoints, i));
+        }
+
+        /// <summary>灵草长在路线上的敌人点位旁并侧向拉开 9 米；若仍落在别的敌人 9 米内就继续外推，两侧里取离所有敌人点位更远的一侧。</summary>
+        private Vector3 HerbPosition(Vector3[] route, PointDef[] enemyPoints, int index)
+        {
+            int k = 2 + 2 * index;
+            Vector3 tangent = route[k + 1] - route[k - 1];
+            Vector3 side = new Vector3(tangent.z, 0f, -tangent.x).normalized;
+            if (side.sqrMagnitude < .01f) side = Vector3.right;
+            Vector3 best = route[k];
+            float bestDistance = -1f;
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                int k = 1 + 2 * i;
-                Vector3 tangent = route[k + 1] - route[k - 1];
-                Vector3 side = new Vector3(tangent.z, 0f, -tangent.x).normalized;
-                if (side.sqrMagnitude < .01f) side = Vector3.right;
-                Vector3 position = world.ConstrainPosition(route[k] + side * (i == 1 ? -4f : 4f));
-                position.y = Ground;
-                plants[i] = BuildHerb(position);
+                Vector3 candidate = route[k] + side * (attempt == 0 ? HerbSide : -HerbSide);
+                for (int iteration = 0; iteration < 4; iteration++)
+                {
+                    PointDef nearest = null;
+                    float nearestDistance = HerbSide;
+                    foreach (PointDef point in enemyPoints)
+                    {
+                        float distance = Vector2.Distance(new Vector2(candidate.x, candidate.z), new Vector2(point.x, point.z));
+                        if (distance < nearestDistance) { nearestDistance = distance; nearest = point; }
+                    }
+                    if (nearest == null) break;
+                    Vector2 away = new Vector2(candidate.x - nearest.x, candidate.z - nearest.z);
+                    away = away.sqrMagnitude < .0001f ? Vector2.right : away.normalized * (HerbSide - nearestDistance);
+                    candidate.x += away.x; candidate.z += away.y;
+                }
+                candidate = world.ConstrainPosition(candidate);
+                float clearance = float.MaxValue;
+                foreach (PointDef point in enemyPoints)
+                    clearance = Mathf.Min(clearance, Vector2.Distance(new Vector2(candidate.x, candidate.z), new Vector2(point.x, point.z)));
+                if (clearance > bestDistance) { bestDistance = clearance; best = candidate; }
             }
+            best.y = Ground;
+            return best;
         }
 
         private void ClearMap()
@@ -407,6 +606,7 @@ namespace Lunhui
                 props = null;
             }
             Array.Clear(plants, 0, plants.Length);
+            Array.Clear(herbRespawnAt, 0, herbRespawnAt.Length);
             realm = submap = -1;
             dockCount = 0;
         }
@@ -416,11 +616,11 @@ namespace Lunhui
         private void EnsureMaterials()
         {
             if (stone != null) return;
-            Shader shader = Shader.Find("Standard");
+            Shader shader = Shader.Find("Lunhui/Watercolor");
+            if (shader == null) shader = Shader.Find("Standard");
             stone = Tint(shader, .35f, .33f, .30f);
             iron = Tint(shader, .15f, .17f, .17f);
             ember = Tint(shader, .48f, .14f, .05f);
-            ember.EnableKeyword("_EMISSION");
             ember.SetColor("_EmissionColor", new Color(.42f, .09f, .012f));
             timber = Tint(shader, .40f, .26f, .14f);
             stem = Tint(shader, .21f, .39f, .16f);

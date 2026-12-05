@@ -10,7 +10,7 @@ namespace Lunhui.Prototype
     public static class ServerSelectionChecks
     {
         private const BindingFlags InstanceFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-        private const string CompanyAddress = "ws://192.168.74.47:9200";
+        private const string CompanyAddress = "ws://192.168.74.47:10100/websocket";
         private const string HomeAddress = "ws://192.168.31.169:10100/websocket";
 
         public static List<string> Run(PrototypeApp app)

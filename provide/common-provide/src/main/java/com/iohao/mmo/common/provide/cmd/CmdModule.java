@@ -91,4 +91,8 @@ public interface CmdModule {
     int teamBattleCmd = 34;
     /** 共探书境 */
     int coexploreCmd = 35;
+    /** 生活玩法（钓鱼 / 采集 / 烹饪 / 成就） */
+    int lifeCmd = 36;
+    /** 天赋（职业天赋树） */
+    int talentCmd = 37;
 }

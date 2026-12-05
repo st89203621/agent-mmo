@@ -12,4 +12,5 @@ public class NativeRewardMessage {
     public int experience;
     public java.util.List<NativeRewardItem> items = new java.util.ArrayList<>();
     public String equipmentId;
+    public java.util.List<NativeRewardEquip> equips = new java.util.ArrayList<>();
 }

@@ -32,6 +32,7 @@ namespace Lunhui
         private Transform guide;
         private CharacterVisual heroArt;
         private CharacterVisual guideArt;
+        private EquipmentAura heroAura;
         private RealmEnvironment realms;
         private Transform slash;
         private Transform offhandSlash;
@@ -74,8 +75,23 @@ namespace Lunhui
         private bool movementDisabled;
         private bool portraitCloseup;
         public CharacterCustomizer HeroCustomizer => heroArt?heroArt.Customizer:null;
+        public CharacterVisual HeroArt => heroArt;
         public void SetAppearance(CharacterAppearance appearance) { if(!ready)Build();heroArt?.SetAppearance(appearance); }
         public void SetPortraitCloseup(bool value){portraitCloseup=value;}
+
+        /// <summary>把已穿戴装备的品质映射到主角身上的常驻光效。</summary>
+        public void SetEquipmentAura(int quality, int enhance)
+        {
+            if (heroArt == null) return;
+            if (heroAura == null) heroAura = heroArt.gameObject.AddComponent<EquipmentAura>();
+            heroAura.SetLoadout(quality, enhance);
+        }
+        public void FlashEquipmentAura(int quality)
+        {
+            if (heroArt == null) return;
+            if (heroAura == null) heroAura = heroArt.gameObject.AddComponent<EquipmentAura>();
+            heroAura.Flash(quality);
+        }
 
         public static readonly string[] RealmNames = { "樱花 · 相逢小镇", "枫林 · 晚照山谷", "大海 · 晴岚海岸", "机战 · 天枢基地", "三国 · 赤壁城寨", "龙珠 · 云海武道场", "花溪 · 花谷秋海" };
         public int RealmIndex => realms != null ? Mathf.Max(0, realms.CurrentRealm) : 0;
@@ -877,7 +893,7 @@ namespace Lunhui
             bool walkingMode = IsExploring && !movementDisabled;
             Vector3 motion = walkingMode ? (scriptedMotion.sqrMagnitude > 0.0001f ? scriptedMotion : MoveDirection() * 5.2f) : Vector3.zero;
             float speed = Mathf.Clamp01(motion.magnitude / 5.2f);
-            heroArt?.Move(speed);
+            heroArt?.Move(speed, motion.magnitude * LifeSystem.WorldSpeedMultiplier);
             if (motion.sqrMagnitude > 0.001f)
             {
                 facing = motion.normalized;
@@ -1286,7 +1302,8 @@ namespace Lunhui
 
         private Material NewMaterial(string name, Color color, float smoothness, float metallic)
         {
-            Shader shader = Shader.Find("Standard");
+            Shader shader = Shader.Find("Lunhui/Watercolor");
+            if (shader == null) shader = Shader.Find("Standard");
             if (shader == null) shader = Shader.Find("Legacy Shaders/Diffuse");
             var material = new Material(shader) { name = name, color = color, enableInstancing = true };
             if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", smoothness);

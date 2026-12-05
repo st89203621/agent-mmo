@@ -7,7 +7,7 @@ namespace Lunhui
     {
         public const string PageKey = "mountains";
         private const string FavoriteKey = "Lunhui.Prototype.MountainFavorites";
-        private static readonly Color TextColor = new Color(0.92f, 0.95f, 0.91f);
+        private static readonly Color TextColor = UiKit.Ink;
         private static int selected;
         private static bool previewing;
         private static int previewStep;

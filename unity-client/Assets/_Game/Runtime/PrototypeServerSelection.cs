@@ -38,10 +38,10 @@ namespace Lunhui
             for (int i = 0; i < serverButtons.Length; i++)
             {
                 var button = serverButtons[i];
-                button.GetComponent<Graphic>().color = i == index ? new Color32(47, 97, 80, 245) : new Color32(28, 44, 45, 242);
-                button.transform.Find("Accent").GetComponent<Image>().color = i == index ? UiKit.Gold : new Color32(80, 104, 98, 190);
+                button.GetComponent<Graphic>().color = i == index ? new Color32(238,154,60,255) : new Color32(255,249,236,250);
+                button.transform.Find("Accent").GetComponent<Image>().color = i == index ? UiKit.Gold : new Color32(176,138,90,190);
                 var label = button.GetComponentInChildren<Text>();
-                if (label) label.color = i == index ? UiKit.Paper : UiKit.Muted;
+                if (label) label.color = i == index ? UiKit.Ink : UiKit.Muted;
             }
             SetOnlineStatus("");
         }
@@ -65,8 +65,8 @@ namespace Lunhui
             serverSettingsOpen = true;
             modal = UiKit.Panel(stage, "ServerSettingsDialog", 0, 0, 1280, 720, new Color(0, 0, 0, .76f));
             modal.GetComponent<Image>().raycastTarget = true;
-            UiKit.Panel(modal, "ServerSettingsBody", 266, 80, 748, 560, UiKit.Ink);
-            UiKit.Label(modal, "区服设置", 306, 104, 560, 50, 32, UiKit.Paper);
+            UiKit.Card(modal, "ServerSettingsBody", 266, 80, 748, 560, new Color32(255, 247, 230, 255));
+            UiKit.Label(modal, "区服设置", 306, 104, 560, 50, 32, UiKit.Ink);
             UiKit.IconButton(modal, "CloseServerSettings", "close", "关闭", 934, 104, CloseDialog);
             UiKit.Label(modal, "下次登录区服", 306, 178, 630, 30, 20, UiKit.Muted);
             BuildServerSelector(modal, 306, 222, 668);
@@ -89,7 +89,7 @@ namespace Lunhui
             {
                 if (!SaveServerSelection(out _)) return;
                 CloseDialog();
-                Save(); LeaveOnlineSession(); DemoMode = false; State = Load(false);
+                SaveNow(); LeaveOnlineSession(); DemoMode = false; State = Load(false);
                 ShowPage("login"); OpenOnlineLogin();
             }, true);
         }

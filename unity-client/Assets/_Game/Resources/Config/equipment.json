@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "capacity": 40,
+  "slots": [
+    { "slot": 0, "id": "weapon", "name": "武器", "attack": 10, "health": 0, "defense": 0 },
+    { "slot": 1, "id": "armor", "name": "衣甲", "attack": 0, "health": 40, "defense": 6 },
+    { "slot": 2, "id": "charm", "name": "饰品", "attack": 4, "health": 20, "defense": 2 },
+    { "slot": 3, "id": "spirit", "name": "灵饰", "attack": 6, "health": 0, "defense": 0 }
+  ],
+  "qualities": [
+    { "tier": 1, "name": "凡品", "colorR": 0.78, "colorG": 0.78, "colorB": 0.78, "statScale": 1.0, "affixCount": 0 },
+    { "tier": 2, "name": "良品", "colorR": 0.44, "colorG": 0.82, "colorB": 0.55, "statScale": 1.25, "affixCount": 1 },
+    { "tier": 3, "name": "精品", "colorR": 0.29, "colorG": 0.64, "colorB": 1.0, "statScale": 1.6, "affixCount": 1 },
+    { "tier": 4, "name": "珍品", "colorR": 0.69, "colorG": 0.42, "colorB": 1.0, "statScale": 2.0, "affixCount": 2 },
+    { "tier": 5, "name": "绝品", "colorR": 1.0, "colorG": 0.72, "colorB": 0.29, "statScale": 2.6, "affixCount": 2 },
+    { "tier": 6, "name": "仙品", "colorR": 1.0, "colorG": 0.42, "colorB": 0.54, "statScale": 3.4, "affixCount": 3 }
+  ],
+  "affixes": [
+    { "id": "sharp", "name": "锋锐", "stat": "attack", "value": 6.0 },
+    { "id": "tough", "name": "坚韧", "stat": "health", "value": 40.0 },
+    { "id": "guard", "name": "守御", "stat": "defense", "value": 4.0 },
+    { "id": "keen", "name": "会心", "stat": "critChance", "value": 0.03 },
+    { "id": "fortune", "name": "寻宝", "stat": "lootBonus", "value": 0.08 },
+    { "id": "angler", "name": "渔获", "stat": "fishBonus", "value": 0.1 },
+    { "id": "herbalist", "name": "采撷", "stat": "herbBonus", "value": 0.1 }
+  ],
+  "enhanceMaxLevel": 15,
+  "enhanceCoinBase": 600,
+  "enhanceCoinPerLevel": 450,
+  "enhanceOreBase": 3,
+  "enhanceOrePerLevel": 2,
+  "enhanceStatPerLevel": 0.06,
+  "rerollEssenceBase": 4,
+  "rerollEssencePerAffix": 2,
+  "rerollHerbCost": 2,
+  "sellCoinPerTier": 120,
+  "shopBuyOreCoins": 400,
+  "shopBuyOreAmount": 5,
+  "shopBuyEssenceCoins": 900,
+  "shopBuyEssenceAmount": 3,
+  "shopBuyHerbCoins": 150,
+  "shopBuyHerbAmount": 2,
+  "badgeExchangeCost": 2,
+  "badgeExchangeQuality": 4
+}

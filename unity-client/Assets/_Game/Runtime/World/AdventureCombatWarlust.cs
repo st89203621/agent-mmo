@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Lunhui.Rules;
 using UnityEngine;
 
 namespace Lunhui
@@ -29,7 +30,7 @@ namespace Lunhui
         private float pendingRadius = DefaultPendingRadius, counterUntil;
         private Vector3 warlustAim;
         private WarlustMove warlustMove;
-        private bool warlustCriticalText;
+        private bool warlustCriticalText, pendingRandomCrit;
 
         public string WarlustHudName(int career,bool ultimate,string fallback)
         {
@@ -94,7 +95,9 @@ namespace Lunhui
                 foreach (var renderer in enemy.Root.GetComponentsInChildren<Renderer>(true))
                 {
                     renderer.GetPropertyBlock(block);
-                    block.SetColor("_Color",color);
+                    // 标记色与材质原色混合，保留模型自带的配色与贴图明暗。
+                    Color baseColor = renderer.sharedMaterial != null ? renderer.sharedMaterial.color : Color.white;
+                    block.SetColor("_Color", Color.Lerp(baseColor, color, .5f));
                     renderer.SetPropertyBlock(block);
                 }
             }
@@ -126,6 +129,7 @@ namespace Lunhui
             pendingTarget = null;
             pendingArea = false;
             pendingRadius = DefaultPendingRadius;
+            pendingRandomCrit = false;
             warlustMove = WarlustMove.Original;
         }
 
@@ -181,7 +185,7 @@ namespace Lunhui
             bool blocked = dx*dx + dz*dz > .0001f || sample.y <= ground.y;
             actor.Bolt.position = sample;
             actor.BoltLife -= dt;
-            if (!blocked && hit) ReceiveDamage(MaxHealth * .07f);
+            if (!blocked && hit) ReceiveEnemyDamage(WarlustKind(actor.Enemy),false,false);
             if (!blocked && !hit && actor.BoltLife > 0f) return;
             actor.BoltLife = 0f;
             actor.Bolt.gameObject.SetActive(false);
@@ -209,7 +213,7 @@ namespace Lunhui
                 if (actor.DashRemaining <= 0f)
                 {
                     enemy.Recovery = Mathf.Max(enemy.Recovery,clock+1.9f);
-                    if (Vector3.Distance(enemy.Root.position,hero) < 1.6f) ReceiveDamage(MaxHealth*.11f);
+                    if (Vector3.Distance(enemy.Root.position,hero) < 1.6f) ReceiveEnemyDamage(WarlustKind(enemy),false,false);
                 }
                 return;
             }
@@ -277,10 +281,13 @@ namespace Lunhui
             Float(world.HeroPosition,"反击 ×1.6",warlustGold);
         }
 
+        /// <summary>技能与大招的伤害倍率：基础值来自 combat.json，天赋按阶追加。</summary>
+        private double SkillScale(int career, string action)
+            => CombatMath.SkillMultiplier(career, action, TalentState.SkillBonus(state), TalentState.UltimateBonus(state));
+
         private bool WarlustSkillAction(string action)
         {
-            if (online != null) return false;
-            int career = state.Career;
+            if (online != null) return false;            int career = state.Career;
             bool ultimate = action == "ultimate";
             if ((!ultimate && action != "skill") || (!ultimate && career == 1)) return false;
             if (hitAt > clock) return false;
@@ -300,7 +307,7 @@ namespace Lunhui
             float power = BaseAttack(state);
             if (LifeSystem.AttackBuffActive) power *= 1.2f;
             if (career == 0) power *= 1.2f;
-            cooldowns[action] = clock + (ultimate ? 8f : career == 2 ? 5f : 4.2f);
+            cooldowns[action] = clock + (float)CombatMath.SkillCooldown(career, action, TalentState.CooldownReduction(state));
             effects.Skill(career,action,hero,point);
             if (online == null) CombatAudio.Cast();
             CastBanner?.Invoke(ultimate
@@ -317,7 +324,7 @@ namespace Lunhui
                 world.PerformAction(action);
                 invulnerableUntil = clock + .25f;
                 float counter = 0f;
-                WarlustStrike(focus,power*2.2f,ref counter,false);
+                WarlustStrike(focus, power * (float)SkillScale(career, "skill"), ref counter, false);
                 return true;
             }
             world.PerformAction(action);
@@ -325,7 +332,7 @@ namespace Lunhui
             pendingTarget = focus;
             pendingArea = true;
             pendingRadius = ultimate ? DefaultPendingRadius : 6.5f;
-            pendingDamage = power * (!ultimate ? 1.6f : quake ? 1.5f : 3f);
+            pendingDamage = power * (float)SkillScale(career, action);
             hitAt = clock + .18f;
             if (quake) { shieldUntil = clock + 2f; notify("震岳 · 稳如泰山"); }
             return true;
@@ -340,7 +347,7 @@ namespace Lunhui
                 counter = WarlustCounterMultiplier();
                 if (counter > 1f) WarlustConsumeCounter();
             }
-            warlustCriticalText = critical;
+            warlustCriticalText = critical || pendingRandomCrit;
             try { Damage(enemy,damage*counter,false); }
             finally { warlustCriticalText = false; }
         }
@@ -354,6 +361,7 @@ namespace Lunhui
             bool area = pendingArea;
             hitAt = 0f;
             pendingTarget = null;
+            pendingRandomCrit = false;
             warlustMove = WarlustMove.Original;
             pendingRadius = DefaultPendingRadius;
             Vector3 hero = world.HeroGroundPosition;

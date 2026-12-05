@@ -27,6 +27,7 @@ namespace Lunhui
             var model = Instantiate(prefab, host.transform, false);
             visual.HasModel = true;
             visual.ModelName = prefab.name;
+            WatercolorSkin.Apply(model);
             visual.player = model.GetComponentInChildren<Animation>();
             if (visual.player)
             {

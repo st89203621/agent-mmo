@@ -166,7 +166,8 @@ namespace Lunhui
                 newReward=true;
                 string text="获得 银两 "+reward.Gold+" · 经验 "+reward.Experience;
                 foreach(var item in reward.Items) text+="\n"+(item.Important?"珍稀 · ":"")+item.Name+" × "+item.Quantity;
-                if(!string.IsNullOrEmpty(reward.EquipmentId))text+="\n获得一件装备";
+                if(reward.Equips.Count>0) foreach(var equip in reward.Equips) text+="\n获得 "+equip.Name;
+                else if(!string.IsNullOrEmpty(reward.EquipmentId))text+="\n获得一件装备";
                 notify(text);
             }
             if(newReward)RefreshOnlineRewards();
@@ -275,8 +276,19 @@ namespace Lunhui
             {
                 if(world.HeroGroundPosition.z>ExitZ)
                 {
-                    if(currentSubmap+1<RealmMapCatalog.Count(currentRealm))onlineApp.EnterMap(currentRealm,currentSubmap+1);
-                    else onlineApp.EnterRealm((currentRealm+1)%7);
+                    // 在线前进只认服务端下发的解锁掩码，不引入离线章节判定。
+                    int nextSubmap=currentSubmap+1;
+                    if(nextSubmap<RealmMapCatalog.Count(currentRealm))
+                    {
+                        if((online.Snapshot.UnlockedMapMask&(1<<(currentRealm*3+nextSubmap)))!=0)onlineApp.EnterMap(currentRealm,nextSubmap);
+                        else notify("先开启本程宝箱");
+                    }
+                    else
+                    {
+                        int nextRealm=(currentRealm+1)%7;
+                        if((online.Snapshot.UnlockedRealmMask&(1<<nextRealm))!=0)onlineApp.EnterRealm(nextRealm);
+                        else notify("随旅途开启");
+                    }
                 }
                 return;
             }
@@ -315,7 +327,7 @@ namespace Lunhui
                     try{if(!string.IsNullOrEmpty(player.AppearanceJson))traveler.Art.SetAppearance(JsonUtility.FromJson<CharacterAppearance>(player.AppearanceJson));}catch(Exception){}
                     var labelRoot=new GameObject("旅人姓名",typeof(RectTransform),typeof(Canvas));labelRoot.transform.SetParent(root,false);labelRoot.transform.localPosition=new Vector3(0,3.5f,0);
                     labelRoot.GetComponent<Canvas>().renderMode=RenderMode.WorldSpace;labelRoot.GetComponent<RectTransform>().sizeDelta=new Vector2(260,40);labelRoot.transform.localScale=Vector3.one*.008f;
-                    traveler.Label=UiKit.Label(labelRoot.transform,player.Nickname,0,0,260,40,23,UiKit.Paper,TextAnchor.MiddleCenter);
+                    traveler.Label=UiKit.Label(labelRoot.transform,player.Nickname,0,0,260,40,23,UiKit.Ink,TextAnchor.MiddleCenter);
                     root.position=new Vector3(player.X,.16f,player.Z);travelers[player.UserId]=traveler;
                 }
                 traveler.Position=new Vector3(player.X,.16f,player.Z);traveler.Yaw=player.Yaw;

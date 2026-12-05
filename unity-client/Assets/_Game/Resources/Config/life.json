@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "herbRespawnSeconds": 90,
+  "herbPerMap": 3,
+  "fishRarityWeights": [65, 28, 7],
+  "rainFishRareBonus": 0.1,
+  "rainHerbBonus": 1,
+  "nightLootScale": 1.25,
+  "herbSellCoins": 12,
+  "fish": [
+    { "realm": 0, "name": "樱川鲫", "rarity": 0, "sellCoins": 20 },
+    { "realm": 0, "name": "花瓣鱼", "rarity": 1, "sellCoins": 60 },
+    { "realm": 0, "name": "映月鲤", "rarity": 2, "sellCoins": 150 },
+    { "realm": 1, "name": "竹涧鲦", "rarity": 0, "sellCoins": 20 },
+    { "realm": 1, "name": "青篁鳜", "rarity": 1, "sellCoins": 60 },
+    { "realm": 1, "name": "听雨银鳞", "rarity": 2, "sellCoins": 150 },
+    { "realm": 2, "name": "沙汀鲻", "rarity": 0, "sellCoins": 20 },
+    { "realm": 2, "name": "潮纹鲈", "rarity": 1, "sellCoins": 60 },
+    { "realm": 2, "name": "沧海珠鲷", "rarity": 2, "sellCoins": 150 },
+    { "realm": 3, "name": "枫溪鳊", "rarity": 0, "sellCoins": 20 },
+    { "realm": 3, "name": "丹叶鲑", "rarity": 1, "sellCoins": 60 },
+    { "realm": 3, "name": "流霞锦鲤", "rarity": 2, "sellCoins": 150 },
+    { "realm": 4, "name": "寒潭鲫", "rarity": 0, "sellCoins": 20 },
+    { "realm": 4, "name": "霜须鳕", "rarity": 1, "sellCoins": 60 },
+    { "realm": 4, "name": "雪魄玉鳟", "rarity": 2, "sellCoins": 150 },
+    { "realm": 5, "name": "烟泽鳅", "rarity": 0, "sellCoins": 20 },
+    { "realm": 5, "name": "紫荇鲂", "rarity": 1, "sellCoins": 60 },
+    { "realm": 5, "name": "浮梦金鳝", "rarity": 2, "sellCoins": 150 },
+    { "realm": 6, "name": "石泉鲴", "rarity": 0, "sellCoins": 20 },
+    { "realm": 6, "name": "星斑鳜", "rarity": 1, "sellCoins": 60 },
+    { "realm": 6, "name": "云阙龙鲤", "rarity": 2, "sellCoins": 150 }
+  ],
+  "recipes": [
+    { "id": "soup", "name": "清露鱼汤", "desc": "晨露煨鲜，汤清味长。", "fishCost": 2, "herbCost": 1, "buffType": 1, "buffValue": 0.2, "buffSeconds": 300 },
+    { "id": "cake", "name": "百花糕", "desc": "揉草香入糕，踏花如飞。", "fishCost": 0, "herbCost": 3, "buffType": 2, "buffValue": 0.12, "buffSeconds": 300 },
+    { "id": "grill", "name": "枫糖烤鱼", "desc": "枫糖薄裹，慢火炙香。", "fishCost": 3, "herbCost": 1, "buffType": 3, "buffValue": 0.015, "buffSeconds": 300 }
+  ],
+  "achievements": [
+    { "id": "first_fish", "name": "初试钓竿", "desc": "钓得一尾游鱼。", "rewardCoins": 100, "rewardEssence": 1 },
+    { "id": "fish_dex3", "name": "鱼谱初成", "desc": "鱼谱录入三种游鱼。", "rewardCoins": 300, "rewardEssence": 3 },
+    { "id": "fish_10", "name": "百鱼之友", "desc": "累计钓得十尾游鱼。", "rewardCoins": 500, "rewardEssence": 5 },
+    { "id": "herb_10", "name": "采药入山", "desc": "累计采得十株灵草。", "rewardCoins": 300, "rewardEssence": 3 },
+    { "id": "cook_3", "name": "烟火人间", "desc": "亲手制成三份料理。", "rewardCoins": 400, "rewardEssence": 4 },
+    { "id": "boss_1", "name": "守护之人", "desc": "击败一位大区守护者。", "rewardCoins": 600, "rewardEssence": 6 }
+  ]
+}

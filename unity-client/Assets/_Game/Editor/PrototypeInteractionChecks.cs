@@ -20,22 +20,9 @@ namespace Lunhui.Prototype
             try
             {
                 app.Enter(true);
-                app.State.Level=65;app.State.EquipmentQuality=4;app.State.EnchantLevel=2;app.State.Coins=286000;app.State.Ore=480;app.State.Essence=160;
-                app.ShowPage("equipment");
-                Click("UpgradeQuality");
-                Require(app.State.EquipmentQuality==4&&app.State.Coins==286000,"Opening confirmation cannot spend currency",checks);
-                Click("CancelDialog");
-                Require(app.State.Coins==286000,"Cancelling an upgrade preserves resources",checks);
-                Click("UpgradeQuality");Click("ConfirmDialog");
-                Require(app.State.EquipmentQuality==5&&app.State.Coins==277000&&app.State.Ore==455,"Confirmed quality upgrade deducts exact resources",checks);
-                Click("EnchantWeapon");Click("ConfirmDialog");
-                Require(app.State.EnchantLevel==3&&app.State.Coins==272500&&app.State.Essence==151,"Confirmed enchant deducts exact resources",checks);
-                app.State.Coins=0;app.ShowPage("equipment");Click("UpgradeQuality");Click("ConfirmDialog");
-                Require(app.State.EquipmentQuality==5&&app.State.Ore==455,"Insufficient currency cannot upgrade or consume materials",checks);
-                app.State.Level=2;app.ShowPage("equipment");
-                Require(!Find("UpgradeQuality").interactable&&!Find("EnchantWeapon").interactable,"Equipment unlock gates are enforced",checks);
-                app.State.Level=65;app.State.EquipmentQuality=21;app.State.EnchantLevel=10;app.ShowPage("equipment");
-                Require(!Find("UpgradeQuality").interactable&&!Find("EnchantWeapon").interactable,"Upgrade caps disable spending",checks);
+                // 登场演出是纯表现层，检查流程里关掉自动触发，避免遮挡与干扰断言。
+                app.Combat.BossIntroEnabled = false;
+                app.State.Level=65;
                 app.State.PetLevel=8;app.State.ActivePet=0;app.State.Coins=20000;app.State.Essence=50;
                 app.ShowPage("pets");Click("Pet1");Click("DeployPet");
                 Require(app.State.ActivePet==1,"Selected pet is deployed",checks);
@@ -70,7 +57,7 @@ namespace Lunhui.Prototype
                 Require(joystick.Thumb.anchoredPosition==new Vector2(54,-54),"Joystick release resets the thumb",checks);
                 Click("HomeSettings");Click("Back");
                 Require(app.CurrentPage=="home","Settings returns to the correct source page",checks);
-                app.Save();
+                app.SaveNow();
                 Require(JsonUtility.FromJson<PrototypeState>(PlayerPrefs.GetString(Prefix+"demo")).ActivePet==1,"Local pet selection survives serialization",checks);
                 app.Enter(false);app.State.Nickname="";app.State.Level=1;app.ShowPage("character");
                 var input=UnityEngine.Object.FindObjectsOfType<InputField>().Single(x=>x.name=="Nickname");
@@ -82,6 +69,8 @@ namespace Lunhui.Prototype
                 RunCustomizationChecks(app, checks);
                 checks.AddRange(AdventureInteractionChecks.Run(app));
                 RunBossChecks(app, checks);
+                checks.AddRange(InventoryInteractionChecks.Run(app));
+                checks.AddRange(TalentInteractionChecks.Run(app));
                 // Leave screenshots populated, but restore every user save before the editor quits.
                 app.Enter(true);app.State.Level=65;app.State.Nickname="归来客";app.State.Career=0;
                 app.State.EquipmentQuality=4;app.State.EnchantLevel=2;app.State.Coins=286000;app.State.Ore=480;app.State.Essence=160;app.State.PetLevel=8;app.State.ActivePet=0;
@@ -92,6 +81,7 @@ namespace Lunhui.Prototype
             finally
             {
                 app.SuppressPersistence=true;
+                app.Combat.BossIntroEnabled = true;
                 foreach(var pair in originals){if(pair.Value==null)PlayerPrefs.DeleteKey(pair.Key);else PlayerPrefs.SetString(pair.Key,pair.Value);}
                 PlayerPrefs.Save();
             }
@@ -118,6 +108,7 @@ namespace Lunhui.Prototype
             Require(AppearanceEqual(app.World.HeroCustomizer.Current,original),"Cancelling appearance editing restores the original preview",checks);
             app.OpenCustomization();Click("FacePreset2");Click("SaveAppearance");
             CharacterAppearance saved=app.State.Appearance.Copy();
+            app.SaveNow();
             string json=PlayerPrefs.GetString("Lunhui.NativePrototype.v1.new","");
             PrototypeState serialized=JsonUtility.FromJson<PrototypeState>(json);
             Require(serialized!=null&&AppearanceEqual(serialized.Appearance,saved),"Saved appearance survives local serialization",checks);

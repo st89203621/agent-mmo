@@ -69,6 +69,30 @@ message ItemDropMessage {
  int32 quantity=4;
 }
 
+// Java: com.iohao.mmo.adventure.proto.NativeChapterNode
+//
+message NativeChapterNode {
+ int32 id=1;
+ string name=2;
+ string story=3;
+ string badge=4;
+ int32 state=5;
+ int32 requiredLevel=6;
+ int32 realm=7;
+ int32 memories=8;
+ int32 chests=9;
+ int32 rewardCoins=10;
+ int32 rewardEssence=11;
+ int32 rewardExperience=12;
+ int32 rewardEquipQuality=13;
+}
+
+// Java: com.iohao.mmo.adventure.proto.NativeChapterRequest
+//
+message NativeChapterRequest {
+ int32 chapter=1;
+}
+
 // Java: com.iohao.mmo.adventure.proto.NativeCombatEvent
 //
 message NativeCombatEvent {
@@ -98,6 +122,37 @@ message NativeCombatRequest {
 message NativeCooldownMessage {
  string action=1;
  int64 readyAt=2;
+}
+
+// Java: com.iohao.mmo.adventure.proto.NativeDailyQuest
+//
+message NativeDailyQuest {
+ int32 kind=1;
+ string id=2;
+ string title=3;
+ string desc=4;
+ int32 target=5;
+ int32 progress=6;
+ bool accepted=7;
+ bool claimed=8;
+ int32 rewardCoins=9;
+ int32 rewardEssence=10;
+ int32 rewardExp=11;
+}
+
+// Java: com.iohao.mmo.adventure.proto.NativeDailyRequest
+//
+message NativeDailyRequest {
+ int32 kind=1;
+}
+
+// Java: com.iohao.mmo.adventure.proto.NativeDailyState
+//
+message NativeDailyState {
+ bool accepted=1;
+ string message=2;
+ int32 dayKey=3;
+repeated NativeDailyQuest quests=4;
 }
 
 // Java: com.iohao.mmo.adventure.proto.NativeEnemyMessage
@@ -173,6 +228,16 @@ message NativePlayerMessage {
  int64 actionAt=13;
 }
 
+// Java: com.iohao.mmo.adventure.proto.NativeRewardEquip
+//
+message NativeRewardEquip {
+ string equipId=1;
+ int32 slot=2;
+ int32 quality=3;
+ int32 level=4;
+ string name=5;
+}
+
 // Java: com.iohao.mmo.adventure.proto.NativeRewardItem
 //
 message NativeRewardItem {
@@ -190,6 +255,7 @@ message NativeRewardMessage {
  int32 experience=3;
 repeated NativeRewardItem items=4;
  string equipmentId=5;
+repeated NativeRewardEquip equips=6;
 }
 
 // Java: com.iohao.mmo.adventure.proto.NativeWorldRequest
@@ -244,6 +310,11 @@ repeated NativeRewardMessage rewards=27;
  int32 unlockedSubmapMask=39;
 repeated int32 mapMemoryMasks=40;
  int32 unlockedMapMask=41;
+ int32 chapterId=42;
+ int32 chapterState=43;
+ int32 chapterClearedMask=44;
+ int32 ngLevel=45;
+repeated NativeChapterNode chapters=46;
 }
 
 // Java: com.iohao.mmo.arena.proto.ArenaPlayerMessage
@@ -713,6 +784,36 @@ message LevelMessage {
  int32 level=3;
 }
 
+// Java: com.iohao.mmo.life.proto.NativeLifeRequest
+//
+message NativeLifeRequest {
+ int32 realm=1;
+ string recipeId=2;
+ int32 index=3;
+}
+
+// Java: com.iohao.mmo.life.proto.NativeLifeState
+//
+message NativeLifeState {
+ bool accepted=1;
+ string message=2;
+ int32 realm=3;
+ int32 fishStock=4;
+repeated int32 fishStockByRarity=5;
+ int32 herbs=6;
+ int32 cookCount=7;
+repeated string fishSpecies=8;
+ int32 fishTotal=9;
+ int32 herbTotal=10;
+ int32 foodBuff=11;
+ double foodBuffRemaining=12;
+ int32 achievementClaimed=13;
+ string lastFishName=14;
+ int32 lastFishRarity=15;
+ int32 coins=16;
+ int32 essence=17;
+}
+
 // Java: com.iohao.mmo.login.proto.LoginVerify
 //
 message LoginVerify {
@@ -1158,6 +1259,41 @@ message DialogueRequest {
  int32 choiceId=3;
  string freeText=4;
  string sessionId=5;
+}
+
+// Java: com.iohao.mmo.talent.proto.NativeTalentRank
+//
+message NativeTalentRank {
+ string talentId=1;
+ int32 rank=2;
+ int32 maxRank=3;
+}
+
+// Java: com.iohao.mmo.talent.proto.NativeTalentRequest
+//
+message NativeTalentRequest {
+ string talentId=1;
+}
+
+// Java: com.iohao.mmo.talent.proto.NativeTalentState
+//
+message NativeTalentState {
+ bool accepted=1;
+ string message=2;
+ int32 career=3;
+ int32 pointsTotal=4;
+ int32 pointsUsed=5;
+ int32 pointsRemaining=6;
+ int32 resetEssenceCost=7;
+ int32 essence=8;
+ double attackPercent=9;
+ double defensePercent=10;
+ double critBonus=11;
+ double skillBonus=12;
+ double ultimateBonus=13;
+ double guardReduction=14;
+ double cooldownReduction=15;
+repeated NativeTalentRank ranks=16;
 }
 
 // Java: com.iohao.mmo.teambattle.proto.TeamBattleResultMessage

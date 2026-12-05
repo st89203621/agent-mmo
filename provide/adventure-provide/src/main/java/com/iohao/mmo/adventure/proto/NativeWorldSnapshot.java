@@ -48,4 +48,9 @@ public class NativeWorldSnapshot {
     public int unlockedSubmapMask;
     public java.util.List<Integer> mapMemoryMasks = new java.util.ArrayList<>();
     public int unlockedMapMask;
+    public int chapterId;
+    public int chapterState;
+    public int chapterClearedMask;
+    public int ngLevel;
+    public java.util.List<NativeChapterNode> chapters = new java.util.ArrayList<>();
 }

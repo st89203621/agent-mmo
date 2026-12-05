@@ -6,6 +6,10 @@ namespace Lunhui
     {
         public static DayNightCycle Instance { get; private set; }
         public string ClockLabel { get; private set; } = "辰时 · 晴";
+        /// <summary>夜色浓度 0..1，由光照关键帧插值得到；后处理与玩法（敌人攻击/掉落）都读它。</summary>
+        public float NightAmount { get; private set; }
+        public bool IsNight => NightAmount >= .5f;
+        public bool IsRaining => raining;
 
         private const float DaySeconds = 480f;
         private const float RainFadeSeconds = 3f;
@@ -50,6 +54,7 @@ namespace Lunhui
         };
         private static readonly float[] Times = { 0f, .20f, .22f, .30f, .62f, .72f, .80f, 1f };
         private static readonly Lighting[] Frames = { Night, Night, Dawn, Day, Day, Dusk, Night, Night };
+        private static readonly float[] Nightness = { 1f, 1f, 0f, 0f, 0f, 0f, 1f, 1f };
 
         private Light sun;
         private Material skybox, rainMaterial, fireflyMaterial;
@@ -175,7 +180,7 @@ namespace Lunhui
             TickWeather(dt);
             float phase = dayTime / DaySeconds;
             ApplyLighting(phase);
-            bool night = phase >= .80f || phase <= .20f;
+            bool night = IsNight;
             if (night != firefliesOn)
             {
                 firefliesOn = night;
@@ -214,6 +219,8 @@ namespace Lunhui
             float blend = Mathf.InverseLerp(Times[next - 1], Times[next], phase);
             ref readonly Lighting a = ref Frames[next - 1];
             ref readonly Lighting b = ref Frames[next];
+            NightAmount = Mathf.Lerp(Nightness[next - 1], Nightness[next], blend);
+            ScreenFx.NightFactor = NightAmount;
             RenderSettings.ambientSkyColor = Color.Lerp(a.sky, b.sky, blend);
             RenderSettings.ambientEquatorColor = Color.Lerp(a.equator, b.equator, blend);
             RenderSettings.ambientGroundColor = Color.Lerp(a.ground, b.ground, blend);

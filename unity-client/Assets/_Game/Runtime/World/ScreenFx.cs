@@ -6,6 +6,8 @@ using UnityEngine;
 public sealed class ScreenFx : MonoBehaviour
 {
     public static float NightFactor { get; set; }
+    /// <summary>演出用的额外夜色（Boss 登场等），与昼夜系统的 NightFactor 叠加后写入着色器。</summary>
+    public static float NightBoost { get; set; }
 
     private static readonly int BloomTexture = Shader.PropertyToID("_BloomTex");
     private static readonly int BlurDirection = Shader.PropertyToID("_BlurDir");
@@ -84,7 +86,7 @@ public sealed class ScreenFx : MonoBehaviour
                 Graphics.Blit(bloomB, bloomA, material, 1);
             }
             material.SetTexture(BloomTexture, bloomA);
-            material.SetFloat(NightTint, Mathf.Clamp01(NightFactor));
+            material.SetFloat(NightTint, Mathf.Clamp01(NightFactor + NightBoost));
             Graphics.Blit(source, destination, material, 2);
         }
         finally
@@ -197,6 +199,7 @@ public sealed class ScreenFx : MonoBehaviour
         if (active == this)
         {
             active = null;
+            NightBoost = 0f;
             shakeAmplitude = shakeStart = shakeEnd = 0f;
             punchAmplitude = punchStart = punchEnd = 0f;
         }

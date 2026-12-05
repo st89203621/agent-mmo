@@ -3,6 +3,7 @@ package com.iohao.mmo.adventure.service;
 import com.iohao.mmo.adventure.entity.NativeAdventureProgress;
 import com.iohao.mmo.adventure.entity.NativeSubmapProgress;
 import com.iohao.mmo.adventure.proto.*;
+import com.iohao.mmo.adventure.rules.LootTable;
 import com.iohao.mmo.equip.entity.EquipLoadout;
 import com.iohao.mmo.equip.service.EquipService;
 import com.iohao.mmo.level.entity.Level;
@@ -27,6 +28,7 @@ class NativeAdventureServiceTest {
     private LevelService levels;
     private EquipService equipment;
     private NativeAdventureRewards rewards;
+    private NativeTalentService talents;
     private NativeAdventureService service;
     private AtomicLong now;
     private final List<NativeRewardMessage> granted = new ArrayList<>();
@@ -35,6 +37,8 @@ class NativeAdventureServiceTest {
     void setup() {
         mongo = mock(MongoTemplate.class); people = mock(PersonService.class); levels = mock(LevelService.class);
         equipment = mock(EquipService.class); rewards = mock(NativeAdventureRewards.class); now = new AtomicLong(100_000);
+        talents = mock(NativeTalentService.class);
+        when(talents.bonus(anyLong())).thenReturn(NativeTalentService.TalentBonus.NONE);
         when(mongo.save(any())).thenAnswer(call -> call.getArgument(0));
         when(people.getPersonById(anyLong())).thenAnswer(call -> {
             Person person = new Person(); person.setId(call.getArgument(0)); person.setName("测试旅人"); person.setProfession("ATTACK");
@@ -48,12 +52,12 @@ class NativeAdventureServiceTest {
             List<NativeRewardMessage> batch = progress.pendingRewards.stream().map(grant -> NativeAdventureRewards.message(progress.userId,grant)).toList();
             granted.addAll(batch); progress.pendingRewards.clear(); return batch;
         });
-        service = new NativeAdventureService(mongo,people,levels,equipment,rewards,now::get);
+        service = new NativeAdventureService(mongo,people,levels,equipment,rewards,talents,now::get);
     }
 
     @Test
     void rejectsTeleportNonfiniteCoordinatesWrongWorldAndReplayMovement() {
-        enter(1,1);
+        unlocked(1,1); enter(1,1);
         NativeMoveRequest move = move(1,1,1000,1000);
         assertFalse(service.move(1,move).accepted);
         move.x = Float.NaN; assertFalse(service.move(1,move).accepted);
@@ -77,6 +81,7 @@ class NativeAdventureServiceTest {
 
     @Test
     void attackChecksRangeWorldCooldownAndDoesNotRewardReplayedKills() {
+        unlocked(1,1);
         NativeWorldSnapshot initial = enter(1,1);
         String id = initial.enemies.getFirst().id;
         NativeCombatRequest action = attack(1,1,id);
@@ -116,6 +121,7 @@ class NativeAdventureServiceTest {
 
     @Test
     void sharedEnemyDeathIsVisibleToAnotherRealPlayerAndPresenceExpires() {
+        unlocked(1,1); unlocked(2,1);
         enter(1,1); enter(2,1);
         assertEquals(1,service.snapshot(1).players.size());
         walk(1,1,-3,20);
@@ -128,6 +134,7 @@ class NativeAdventureServiceTest {
 
     @Test
     void artificialClientVictoryCannotOpenBossChestOrHealBySwitchingRealms() {
+        NativeAdventureProgress seeded = fresh(1); seeded.chapterClearedMask = 0x7f;
         enter(1,1);
         walk(1,1,0,104);
         assertFalse(service.interact(1,interaction(1,"chest")).accepted);
@@ -139,7 +146,7 @@ class NativeAdventureServiceTest {
 
     @Test
     void serverEnemyWindupDamagesAndDodgePreventsItsImpact() {
-        enter(1,1);
+        unlocked(1,1); enter(1,1);
         walk(1,1,-3,22);
         service.tick();
         NativeWorldSnapshot casting = service.snapshot(1);
@@ -165,11 +172,13 @@ class NativeAdventureServiceTest {
         assertFalse(enter(1,5).accepted);
         NativeWorldSnapshot village = enter(1,0);
         assertEquals(0,village.realm);
-        assertEquals((1 << 0) | (1 << 1) | (1 << 6),village.unlockedRealmMask);
+        assertEquals(1,village.unlockedRealmMask);
+        assertEquals(NativeChapterCatalog.LOCKED,village.chapters.get(1).state);
     }
 
     @Test
     void submapsRequirePreviousChestAndKeepBaseWorldLevelAccess() {
+        unlocked(1,1);
         assertFalse(enter(1,0,1).accepted);
         assertFalse(enter(1,0,2).accepted);
         assertFalse(enter(1,3,1).accepted);
@@ -258,7 +267,7 @@ class NativeAdventureServiceTest {
         assertFalse(current.submapBossDefeated); assertFalse(current.submapTreasureCollected);
         assertFalse(current.landmarks.getLast().available);
         service.leave(1);
-        service = new NativeAdventureService(mongo,people,levels,equipment,rewards,now::get);
+        service = new NativeAdventureService(mongo,people,levels,equipment,rewards,talents,now::get);
         NativeWorldRequest resume = new NativeWorldRequest(); resume.resume=true;
         NativeWorldSnapshot restored=service.enter(1,resume);
         assertTrue(restored.accepted); assertEquals(1,restored.realm); assertEquals(1,restored.submap);
@@ -320,16 +329,16 @@ class NativeAdventureServiceTest {
         NativeSubmapProgress reserved=new NativeSubmapProgress();reserved.memoryMask=7;reserved.treasureCollected=true;
         saved.submaps.put("0_1",first);saved.submaps.put("0_2",second);saved.submaps.put("2_2",sea);
         saved.submaps.put("5_1",cloud);saved.submaps.put("6_1",water);saved.submaps.put("3_1",reserved);
-        Level level=new Level();level.setId(1);level.setLevel(8);
+        Level level=new Level();level.setId(1);level.setLevel(40);
         when(levels.ofLevel(1)).thenReturn(level);
         var keys=java.util.Set.copyOf(saved.submaps.keySet());
 
         NativeWorldSnapshot original=enter(1,0);
-        assertEquals(List.of(7,1,7,0,0,0,3,0,2,0,0,0,0,0,0,0,4,0,5,6,0),original.mapMemoryMasks);
-        assertEquals((1<<0)|(1<<1)|(1<<2)|(1<<3)|(1<<6)|(1<<7)|(1<<9)|(1<<18)|(1<<19),original.unlockedMapMask);
+        assertEquals(List.of(7,1,7,0,0,0,3,0,2,0,7,0,0,0,0,0,4,0,5,6,0),original.mapMemoryMasks);
+        assertEquals((1<<0)|(1<<1)|(1<<2)|(1<<3)|(1<<6)|(1<<7)|(1<<9)|(1<<11)|(1<<12)|(1<<15)|(1<<16)|(1<<17)|(1<<18)|(1<<19),original.unlockedMapMask);
         assertEquals(keys,saved.submaps.keySet(),"Reading all-map state must not create unvisited submap entries");
         service.leave(1);
-        service=new NativeAdventureService(mongo,people,levels,equipment,rewards,now::get);
+        service=new NativeAdventureService(mongo,people,levels,equipment,rewards,talents,now::get);
         NativeWorldRequest resume=new NativeWorldRequest();resume.resume=true;
         NativeWorldSnapshot restored=service.enter(1,resume);
         assertTrue(restored.accepted);assertEquals(original.mapMemoryMasks,restored.mapMemoryMasks);
@@ -352,13 +361,57 @@ class NativeAdventureServiceTest {
         }
     }
 
+    @Test
+    void chapterFirstClearRequiresLastChestAndCannotBeClaimedTwice() {
+        NativeAdventureProgress saved = fresh(1);
+        NativeWorldSnapshot state = service.chapterState(1);
+        assertTrue(state.accepted); assertEquals(1,state.chapterId);
+        assertEquals(NativeChapterCatalog.AVAILABLE,state.chapterState);
+        assertEquals(7,state.chapters.size());
+        assertFalse(service.claimChapterFirstClear(1,1).accepted);
+        assertFalse(service.claimChapterFirstClear(1,8).accepted);
+        assertTrue(granted.isEmpty());
+        saved.submaps.put("0_2",clearedSubmap());
+        NativeWorldSnapshot claimed = service.claimChapterFirstClear(1,1);
+        assertTrue(claimed.accepted); assertEquals(1,claimed.chapterClearedMask);
+        assertEquals(NativeChapterCatalog.CLEARED,claimed.chapterState);
+        assertEquals(1,claimed.rewards.size());
+        assertEquals(LootTable.chapterFirstClear(1,0),claimed.rewards.getFirst().gold);
+        assertEquals(LootTable.chapterFirstClear(1,2),claimed.rewards.getFirst().experience);
+        assertEquals(LootTable.chapterFirstClear(1,1),claimed.rewards.getFirst().items.stream()
+                .filter(item -> "material_003".equals(item.itemTypeId)).mapToInt(item -> item.quantity).sum());
+        NativeWorldSnapshot again = service.claimChapterFirstClear(1,1);
+        assertFalse(again.accepted); assertTrue(again.message.contains("已领取"));
+        assertTrue(again.rewards.isEmpty()); assertEquals(1,granted.size());
+    }
+
+    @Test
+    void clearingChapterOneUnlocksTheNextRealm() {
+        NativeAdventureProgress saved = fresh(1);
+        assertEquals(1,service.snapshot(1).unlockedRealmMask);
+        assertFalse(enter(1,1).accepted);
+        saved.submaps.put("0_2",clearedSubmap());
+        assertTrue(service.claimChapterFirstClear(1,1).accepted);
+        NativeWorldSnapshot after = service.snapshot(1);
+        assertEquals((1<<0)|(1<<1),after.unlockedRealmMask);
+        assertEquals(NativeChapterCatalog.AVAILABLE,after.chapters.get(1).state);
+        assertEquals(NativeChapterCatalog.LOCKED,after.chapters.get(2).state);
+        assertTrue(enter(1,1).accepted);
+    }
+
     private NativeWorldSnapshot enter(long user,int realm) { NativeWorldRequest request=new NativeWorldRequest(); request.realm=realm; return service.enter(user,request); }
     private NativeWorldSnapshot enter(long user,int realm,int submap) { NativeWorldRequest request=new NativeWorldRequest(); request.realm=realm;request.submap=submap; return service.enter(user,request); }
     private NativeAdventureProgress unlocked(long user,int realm) {
-        NativeAdventureProgress saved=new NativeAdventureProgress();saved.userId=user;saved.treasureMask=1<<realm;
+        NativeAdventureProgress saved=new NativeAdventureProgress();saved.userId=user;saved.treasureMask=1<<realm;saved.chapterClearedMask=0x7f;
         when(mongo.findById(user,NativeAdventureProgress.class)).thenReturn(saved);
         return saved;
     }
+    private NativeAdventureProgress fresh(long user) {
+        NativeAdventureProgress saved=new NativeAdventureProgress();saved.userId=user;
+        when(mongo.findById(user,NativeAdventureProgress.class)).thenReturn(saved);
+        return saved;
+    }
+    private static NativeSubmapProgress clearedSubmap() { NativeSubmapProgress local=new NativeSubmapProgress();local.treasureCollected=true;return local; }
     private static NativeMoveRequest move(int realm,long sequence,float x,float z) { NativeMoveRequest r=new NativeMoveRequest();r.realm=realm;r.sequence=sequence;r.x=x;r.z=z;return r; }
     private static NativeCombatRequest attack(int realm,long sequence,String id) { NativeCombatRequest r=new NativeCombatRequest();r.realm=realm;r.sequence=sequence;r.action="attack";r.targetId=id;return r; }
     private static NativeInteractRequest interaction(int realm,String id) { NativeInteractRequest r=new NativeInteractRequest();r.realm=realm;r.targetId=id;return r; }

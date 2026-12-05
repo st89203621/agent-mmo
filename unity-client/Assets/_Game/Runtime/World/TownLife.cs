@@ -83,6 +83,25 @@ namespace Lunhui
             action = entry.Action;
             return true;
         }
+
+        /// <summary>自动任务用：返回最近的旅人（不限距离），旅人只在主城可见。</summary>
+        internal static bool FindNearestWalker(Vector3 hero, out Transform root)
+        {
+            root = null;
+            var town = Instance;
+            if (town == null || !town.isActiveAndEnabled || town.walkers == null) return false;
+            float best = float.MaxValue;
+            foreach (var walker in town.walkers)
+            {
+                var candidate = walker?.Root;
+                if (candidate == null || !candidate.gameObject.activeInHierarchy) continue;
+                float squared = (candidate.position - hero).sqrMagnitude;
+                if (squared >= best) continue;
+                best = squared;
+                root = candidate;
+            }
+            return root != null;
+        }
         private Camera viewCamera;
 
         public static void Create(PrototypeWorld world)

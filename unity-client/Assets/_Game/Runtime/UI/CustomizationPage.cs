@@ -9,9 +9,9 @@ namespace Lunhui
     /// </summary>
     public static class CustomizationPage
     {
-        private static readonly Color PanelColor = new Color32(18, 30, 39, 239);
-        private static readonly Color FrameColor = new Color32(225, 188, 112, 210);
-        private static readonly Color DimFrameColor = new Color32(118, 155, 143, 170);
+        private static readonly Color PanelColor = new Color32(255,247,230,244);
+        private static readonly Color FrameColor = new Color32(224,138,46,210);
+        private static readonly Color DimFrameColor = new Color32(176,138,90,170);
 
         // Keep Chinese text ASCII-safe for Windows Unity batch imports.
         private const string MirrorTitle = "\u955c\u4e2d\u4eba";
@@ -47,10 +47,10 @@ namespace Lunhui
         {
             BuildPortraitZone(root, app);
 
-            UiKit.Label(root, MirrorTitle, 42, 24, 340, 50, 34, UiKit.Paper);
+            UiKit.Label(root, MirrorTitle, 42, 24, 340, 50, 34, UiKit.Ink);
             UiKit.Label(root, PortraitTitle, 42, 76, 260, 28, 21, UiKit.Gold);
             UiKit.Label(root, PortraitHint, 42, 564, 568, 30, 19, UiKit.Muted);
-            UiKit.Label(root, AppearanceTitle, 730, 24, 400, 42, 30, UiKit.Paper);
+            UiKit.Label(root, AppearanceTitle, 730, 24, 400, 42, 30, UiKit.Ink);
             UiKit.Label(root, EditHint, 730, 62, 450, 25, 18, UiKit.Muted);
             UiKit.Panel(root, "AppearancePanel", 704, 96, 534, 494, PanelColor);
 
@@ -85,7 +85,7 @@ namespace Lunhui
                         () => { draft.Hair = style; app.PreviewAppearance(draft); changeTab(1); }, draft.Hair == i);
                 }
                 Slider(root, "Height", Height, draft.Height, 406, value => draft.Height = value, app, draft);
-                UiKit.Label(root, HairColor, 734, 470, 300, 35, 23, UiKit.Paper);
+                UiKit.Label(root, HairColor, 734, 470, 300, 35, 23, UiKit.Ink);
                 Swatches(root, "HairColor", draft.HairColor, CharacterAppearance.HairColors, 518,
                     value => { draft.HairColor = value; app.PreviewAppearance(draft); changeTab(1); });
             }
@@ -128,7 +128,7 @@ namespace Lunhui
 
         private static void BuildPresets(Transform parent, PrototypeApp app)
         {
-            UiKit.Label(parent, FirstImpression, 42, 489, 108, 31, 22, UiKit.Paper);
+            UiKit.Label(parent, FirstImpression, 42, 489, 108, 31, 22, UiKit.Ink);
             for (int i = 0; i < FacePresets.Length; i++)
             {
                 int preset = i;
@@ -140,10 +140,10 @@ namespace Lunhui
         private static void Slider(Transform parent, string name, string caption, float value, float y,
             Action<float> set, PrototypeApp app, CharacterAppearance draft)
         {
-            UiKit.Label(parent, caption, 734, y, 142, 32, 21, UiKit.Paper);
+            UiKit.Label(parent, caption, 734, y, 142, 32, 21, UiKit.Ink);
             var valueLabel = UiKit.Label(parent, Percent(value), 1198, y, 30, 32, 17, UiKit.Gold, TextAnchor.MiddleRight);
             var rect = UiKit.Rect(parent, name, 883, y - 2, 300, 40);
-            UiKit.Panel(rect, "Track", 0, 16, 300, 7, new Color32(67, 82, 90, 255));
+            UiKit.Panel(rect, "Track", 0, 16, 300, 7, new Color32(226,212,186,255));
             var handle = UiKit.Panel(rect, "Handle", 0, 4, 22, 32, UiKit.Gold);
             handle.GetComponent<Image>().raycastTarget = true;
             var hit = rect.gameObject.AddComponent<Image>();
@@ -167,10 +167,10 @@ namespace Lunhui
         private static void CompactSlider(Transform parent, string name, string caption, float value, float y, float x,
             Action<float> set, PrototypeApp app, CharacterAppearance draft)
         {
-            UiKit.Label(parent, caption, x, y, 78, 30, 16, UiKit.Paper);
+            UiKit.Label(parent, caption, x, y, 78, 30, 16, UiKit.Ink);
             var valueLabel = UiKit.Label(parent, Percent(value), x + 199, y, 32, 30, 14, UiKit.Gold, TextAnchor.MiddleRight);
             var rect = UiKit.Rect(parent, name, x + 78, y - 1, 116, 36);
-            UiKit.Panel(rect, "Track", 0, 15, 116, 6, new Color32(67, 82, 90, 255));
+            UiKit.Panel(rect, "Track", 0, 15, 116, 6, new Color32(226,212,186,255));
             var handle = UiKit.Panel(rect, "Handle", 0, 3, 18, 30, UiKit.Gold);
             handle.GetComponent<Image>().raycastTarget = true;
             var hit = rect.gameObject.AddComponent<Image>();
@@ -190,7 +190,7 @@ namespace Lunhui
 
         private static void Palette(Transform parent, string id, string title, int selected, Color[] colors, float y, Action<int> set)
         {
-            UiKit.Label(parent, title, 734, y, 340, 32, 23, UiKit.Paper);
+            UiKit.Label(parent, title, 734, y, 340, 32, 23, UiKit.Ink);
             Swatches(parent, id, selected, colors, y + 45, set);
         }
 
@@ -201,7 +201,7 @@ namespace Lunhui
                 int index = i;
                 var button = UiKit.Button(parent, id + i, "", 737 + i * 94, y, 76, 48, () => set(index), selected == i);
                 UiKit.Panel(button.transform, "Swatch", 6, 6, 64, 34, colors[i]);
-                if (selected == i) UiKit.Panel(button.transform, "Selected", 0, 0, 76, 3, UiKit.Paper);
+                if (selected == i) UiKit.Panel(button.transform, "Selected", 0, 0, 76, 3, UiKit.Ink);
             }
         }
     }

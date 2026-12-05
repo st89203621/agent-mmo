@@ -31,6 +31,7 @@ public class NativeAdventureService {
     private final LevelService levels;
     private final EquipService equipment;
     private final NativeAdventureRewards rewards;
+    private final NativeTalentService talents;
     private final LongSupplier clock;
     private final Map<Long, Player> players = new HashMap<>();
     private final Map<Integer, Realm> worlds = new HashMap<>();
@@ -40,14 +41,15 @@ public class NativeAdventureService {
 
     @org.springframework.beans.factory.annotation.Autowired
     public NativeAdventureService(MongoTemplate mongo, PersonService people, LevelService levels,
-                                  EquipService equipment, NativeAdventureRewards rewards) {
-        this(mongo, people, levels, equipment, rewards, System::currentTimeMillis);
+                                  EquipService equipment, NativeAdventureRewards rewards, NativeTalentService talents) {
+        this(mongo, people, levels, equipment, rewards, talents, System::currentTimeMillis);
     }
 
     NativeAdventureService(MongoTemplate mongo, PersonService people, LevelService levels,
-                           EquipService equipment, NativeAdventureRewards rewards, LongSupplier clock) {
+                           EquipService equipment, NativeAdventureRewards rewards, NativeTalentService talents,
+                           LongSupplier clock) {
         this.mongo = mongo; this.people = people; this.levels = levels;
-        this.equipment = equipment; this.rewards = rewards; this.clock = clock;
+        this.equipment = equipment; this.rewards = rewards; this.talents = talents; this.clock = clock;
     }
 
     public synchronized NativeWorldSnapshot enter(long userId, NativeWorldRequest request) {
@@ -58,6 +60,8 @@ public class NativeAdventureService {
         int realm = request.resume ? player.progress.realm : request.realm;
         int submap = request.resume ? player.progress.submap : request.submap;
         if (player.level < requiredLevel(realm, submap)) return response(player, false, "等级不足，暂未开启此场景");
+        if (!NativeChapterCatalog.realmUnlocked(player.progress, realm, player.level))
+            return response(player, false, "请先通关上一章");
         if (!submapUnlocked(player.progress, realm, submap)) return response(player, false, "请先领取上一场景的旅途宝箱");
         if (realm != player.progress.realm || submap != player.progress.submap) {
             if (player.progress.health <= 0 || now - player.lastDamage < 5_000)
@@ -130,8 +134,10 @@ public class NativeAdventureService {
         if (!support && (target == null || target.health <= 0 || distance(p.x, p.z, target.x, target.z) > range))
             return response(player, false, "请靠近有效的目标");
         if ("pet".equals(action) && player.petLevel == 0) return response(player, false, "请先让宝宝出战");
-        long cooldown = switch (action) { case "attack" -> 520; case "skill" -> defense ? 6000 : 4200;
-            case "ultimate" -> 8000; case "pet" -> 7000; case "dodge" -> 1800; default -> 16000; };
+        NativeTalentService.TalentBonus talent = talents.bonus(userId);
+        double cooldownScale = Math.max(0.1, 1 - talent.cooldownReduction());
+        long cooldown = switch (action) { case "attack" -> 520; case "skill" -> (long) ((defense ? 6000 : 4200) * cooldownScale);
+            case "ultimate" -> (long) (8000 * cooldownScale); case "pet" -> 7000; case "dodge" -> 1800; default -> 16000; };
         p.lastActionSequence = request.sequence;
         p.cooldowns.put(action, now + cooldown);
         player.globalReadyAt = now + 160;
@@ -140,7 +146,8 @@ public class NativeAdventureService {
         else if (defense) { player.shieldUntil = now + 4000; heal(player, (int) (player.maxHealth * .12), action); }
         else if ("heal".equals(action)) heal(player, (int) (player.maxHealth * .42), action);
         else {
-            double multiplier = "ultimate".equals(action) ? 2.5 : "skill".equals(action) ? 1.8 : 1;
+            double multiplier = "ultimate".equals(action) ? 2.5 * (1 + talent.ultimateBonus())
+                    : "skill".equals(action) ? 1.8 * (1 + talent.skillBonus()) : 1;
             int damage = "pet".equals(action) ? 28 + player.petLevel * 5 : (int) (player.attack * multiplier);
             if (!"pet".equals(action)) {
                 player.combo = now > player.comboUntil ? 1 : Math.min(30, player.combo + 1);
@@ -172,17 +179,19 @@ public class NativeAdventureService {
             return response(player, false, "请先走到目标附近");
         if (landmark.collected) return response(player, true, "已领取，不会重复发放");
         if (!landmark.available) return response(player, false, memoryCount(p) < 3 ? "请先收集三份回忆" : "请先净化四名山灵并击败守护者");
-        if ("guide".equals(landmark.kind)) { p.introComplete = true; save(player); projectQuest(player); return response(player, true, STORIES[0]); }
-        NativeRewardGrant reward = new NativeRewardGrant();
+        if ("guide".equals(landmark.kind)) { p.introComplete = true; save(player); projectQuest(player); return response(player, true, story(0, 0)); }
+        NativeRewardGrant reward;
         if ("memory".equals(landmark.kind)) {
             if (p.submap == 0) p.memoryMask |= 1 << landmark.bit;
             else currentSubmap(p).memoryMask |= 1 << landmark.bit;
-            reward.gold = 100; reward.experience = 35;
+            reward = NativeLootService.forLandmark(p.userId, p.rewardSequence + 1, "memory", requiredLevel(p.realm, p.submap));
+            reward.sourceKey = "landmark:" + p.realm + ":" + p.submap + ":memory:" + landmark.bit;
         } else {
             if (p.submap == 0) p.treasureMask |= 1 << p.realm;
             else currentSubmap(p).treasureCollected = true;
-            reward.gold = 800; reward.experience = 120; reward.ore = 20; reward.essence = 12; reward.goldenBeans = 1;
-            reward.equipment = true; reward.equipmentQuality = 2; reward.equipmentLevel = requiredLevel(p.realm, p.submap); reward.equipmentSlot = 1;
+            reward = NativeLootService.forLandmark(p.userId, p.rewardSequence + 1, "chest", requiredLevel(p.realm, p.submap));
+            // openCount 用存档里单调递增的奖励序号：服务重启后也不会与历史回执撞 key。
+            reward.sourceKey = "landmark:" + p.realm + ":" + p.submap + ":chest:" + (p.rewardSequence + 1);
         }
         enqueueReward(player, reward);
         save(player);
@@ -210,6 +219,50 @@ public class NativeAdventureService {
         player.present = false;
         save(player);
         return response(player, true, "已离开探险");
+    }
+
+    public synchronized NativeWorldSnapshot chapterState(long userId) {
+        Player player = player(userId);
+        player.lastSeen = clock.getAsLong();
+        refreshStats(player);
+        return response(player, true, "");
+    }
+
+    public synchronized NativeWorldSnapshot claimChapterFirstClear(long userId, int chapter) {
+        Player player = player(userId);
+        player.lastSeen = clock.getAsLong();
+        refreshStats(player);
+        NativeAdventureProgress progress = player.progress;
+        if (!NativeChapterCatalog.valid(chapter)) return response(player, false, "章节不存在");
+        if (NativeChapterCatalog.cleared(progress, chapter)) return response(player, false, "已领取，不会重复发放");
+        if (!NativeChapterCatalog.complete(progress, chapter)) return response(player, false, "章节尚未完成");
+        progress.chapterClearedMask |= 1 << (chapter - 1);
+        int realm = NativeChapterCatalog.realmOf(chapter);
+        NativeRewardGrant reward = NativeLootService.forChapterFirstClear(progress.userId, progress.rewardSequence + 1, chapter,
+                requiredLevel(realm, submapCount(realm) - 1));
+        reward.sourceKey = "chapter:" + chapter + ":firstClear";
+        enqueueReward(player, reward);
+        save(player);
+        projectQuest(player);
+        return response(player, true, "首通奖励已发放 · " + NativeChapterCatalog.name(chapter));
+    }
+
+    private static NativeChapterNode chapterNode(NativeAdventureProgress progress, int chapter, int level) {
+        NativeChapterNode node = new NativeChapterNode();
+        node.id = chapter;
+        node.name = NativeChapterCatalog.name(chapter);
+        node.story = NativeChapterCatalog.story(chapter);
+        node.badge = NativeChapterCatalog.badge(chapter);
+        node.state = NativeChapterCatalog.state(progress, chapter, level);
+        node.requiredLevel = NativeChapterCatalog.requiredLevel(chapter);
+        node.realm = NativeChapterCatalog.realmOf(chapter);
+        node.memories = NativeChapterCatalog.chapterMemories(progress, chapter);
+        node.chests = NativeChapterCatalog.chapterChests(progress, chapter);
+        node.rewardCoins = NativeChapterCatalog.firstClear(chapter, 0);
+        node.rewardEssence = NativeChapterCatalog.firstClear(chapter, 1);
+        node.rewardExperience = NativeChapterCatalog.firstClear(chapter, 2);
+        node.rewardEquipQuality = NativeChapterCatalog.firstClear(chapter, 3);
+        return node;
     }
 
     @Scheduled(fixedDelay = 100)
@@ -250,7 +303,10 @@ public class NativeAdventureService {
                     && distance(player.progress.x, player.progress.z, enemy.castX, enemy.castZ) <= enemy.castRadius) {
                 if (now < player.invulnerableUntil) continue;
                 int damage = Math.max(3, (enemy.boss ? 30 : 9) + requiredLevel(realm.id, realm.submap) * 3 - player.defense / 5);
-                if (now < player.shieldUntil) damage = Math.max(1, (int) (damage * .35));
+                if (now < player.shieldUntil) {
+                    double guardScale = Math.max(0, 1 - talents.bonus(player.progress.userId).guardReduction());
+                    damage = Math.max(1, (int) (damage * .35 * guardScale));
+                }
                 player.progress.health = Math.max(0, player.progress.health - damage); player.lastDamage = now;
                 if (player.progress.health == 0) player.progress.reviveAt = now + 4000;
                 emit(realm, "damage", enemy.id, Long.toString(player.progress.userId), "enemy", damage, player.progress.x, player.progress.z, now);
@@ -296,12 +352,11 @@ public class NativeAdventureService {
                 local.kills = Math.min(1_000_000, local.kills + (enemy.boss ? 0 : 1));
                 if (enemy.boss) local.bossDefeated = true;
             }
-            NativeRewardGrant grant = new NativeRewardGrant();
-            grant.gold = enemy.boss ? 400 : 60; grant.experience = enemy.boss ? 160 : 25;
-            grant.ore = enemy.boss ? 12 : 2; grant.essence = enemy.boss ? 8 : 0;
-            grant.goldenBeans = enemy.boss ? 1 : 0;
-            grant.equipment = enemy.boss || (kills(progress) % 4 == 0);
-            grant.equipmentLevel = requiredLevel(realm.id, realm.submap); grant.equipmentQuality = enemy.boss ? 2 : 1; grant.equipmentSlot = 2;
+            accumulateDailyKills(progress, enemy.boss);
+            // deathCount 用存档里单调递增的奖励序号：同一事件重放得到同一个 key，不同击杀不会撞 key。
+            NativeRewardGrant grant = NativeLootService.forEnemy(progress.userId, progress.rewardSequence + 1,
+                    enemy.boss ? "boss" : "normal", requiredLevel(realm.id, realm.submap), 0);
+            grant.sourceKey = "kill:" + realm.id + ":" + realm.submap + ":" + enemy.id + ":" + (progress.rewardSequence + 1);
             enqueueReward(member, grant);
             save(member);
             projectQuest(member);
@@ -311,6 +366,22 @@ public class NativeAdventureService {
     private void enqueueReward(Player player, NativeRewardGrant reward) {
         reward.sequence = ++player.progress.rewardSequence;
         player.progress.pendingRewards.add(reward);
+    }
+
+    /**
+     * 每日委托用：按 UTC day-of-year 重置并累加当日击杀数（普通 / 首领）。
+     * 服务端权威写入，NativeDailyService 只读；服务端当前没有精英敌人模型，精英计数保持 0。
+     */
+    private static void accumulateDailyKills(NativeAdventureProgress progress, boolean boss) {
+        int today = NativeDailyService.utcDayOfYear();
+        if (progress.dailyKillDayKey != today) {
+            progress.dailyKillDayKey = today;
+            progress.dailyNormalKills = 0;
+            progress.dailyEliteKills = 0;
+            progress.dailyBossKills = 0;
+        }
+        if (boss) progress.dailyBossKills = Math.min(1_000_000, progress.dailyBossKills + 1);
+        else progress.dailyNormalKills = Math.min(1_000_000, progress.dailyNormalKills + 1);
     }
 
     private Player player(long userId) {
@@ -370,6 +441,12 @@ public class NativeAdventureService {
         PetBag bag = mongo.findById(userId, PetBag.class);
         var pet = bag == null || bag.getPetMap() == null ? null : bag.getPetMap().get(bag.getActivePetId());
         player.petLevel = pet == null ? 0 : Math.max(1, pet.getLevel());
+        // 天赋加成叠在已经算好的基础值之上，不改动任何基础常量。
+        NativeTalentService.TalentBonus talent = talents.bonus(userId);
+        player.attack = (int) Math.round(player.attack * (1 + talent.attackPercent()));
+        player.defense = (int) Math.round(player.defense * (1 + talent.defensePercent()));
+        // criticalRate 是百分比整数（nextInt(100) < criticalRate），天赋 critChance 是比例值。
+        player.criticalRate = Math.min(65, player.criticalRate + (int) Math.round(talent.critBonus() * 100));
         if (player.progress.initialized) player.progress.health = Math.min(player.progress.health, player.maxHealth);
         player.statsAt = now;
     }
@@ -405,19 +482,25 @@ public class NativeAdventureService {
         NativeAdventureProgress p = player.progress;
         NativeWorldSnapshot result = new NativeWorldSnapshot();
         result.accepted = accepted; result.message = message; result.serverTime = clock.getAsLong();
-        result.realm = p.realm; result.realmName = REALMS[p.realm]; result.x = p.x; result.z = p.z; result.yaw = p.yaw;
+        result.realm = p.realm; result.realmName = realmName(p.realm); result.x = p.x; result.z = p.z; result.yaw = p.yaw;
         result.submap = p.submap; result.submapName = mapName(p.realm, p.submap);
         result.submapMemoryMask = memoryBits(p); result.submapKills = kills(p);
         result.submapBossDefeated = bossDefeated(p); result.submapTreasureCollected = treasureCollected(p);
         for (int submap = 0; submap < submapCount(p.realm); submap++)
-            if (player.level >= requiredLevel(p.realm, submap) && submapUnlocked(p, p.realm, submap)) result.unlockedSubmapMask |= 1 << submap;
+            if (NativeChapterCatalog.realmUnlocked(p, p.realm, player.level) && submapUnlocked(p, p.realm, submap)) result.unlockedSubmapMask |= 1 << submap;
         result.health = p.health; result.maxHealth = player.maxHealth; result.reviveAt = p.reviveAt;
         result.lastMoveSequence = p.lastMoveSequence; result.lastActionSequence = p.lastActionSequence;
         result.memoryMask = p.memoryMask; result.bossMask = p.bossMask; result.treasureMask = p.treasureMask; result.introComplete = p.introComplete;
-        result.realmKills.addAll(p.realmKills); result.questTitle = p.submap == 0 ? TITLES[p.realm] : mapName(p.realm, p.submap);
+        result.realmKills.addAll(p.realmKills);
+        result.questTitle = p.submap == 0 ? NativeChapterCatalog.name(NativeChapterCatalog.chapterOf(p.realm)) : mapName(p.realm, p.submap);
         result.questDetail = !hasEnemies(p.realm, p.submap) ? "收集散落回忆 " + memoryCount(p) + "/3"
                 : "净化山灵 " + Math.min(4, kills(p)) + "/4 · 回忆 " + memoryCount(p) + "/3 · " + (bossDefeated(p) ? "守护者已安息" : "挑战守护者");
-        for (int realm = 0; realm < 7; realm++) if (player.level >= LEVELS[realm]) result.unlockedRealmMask |= 1 << realm;
+        for (int realm = 0; realm < realmCount(); realm++)
+            if (NativeChapterCatalog.realmUnlocked(p, realm, player.level)) result.unlockedRealmMask |= 1 << realm;
+        result.chapterId = NativeChapterCatalog.chapterOf(p.realm);
+        result.chapterState = NativeChapterCatalog.state(p, result.chapterId, player.level);
+        result.chapterClearedMask = p.chapterClearedMask; result.ngLevel = p.ngLevel;
+        for (int id = 1; id <= NativeChapterCatalog.count(); id++) result.chapters.add(chapterNode(p, id, player.level));
         result.landmarks.addAll(landmarks(player));
         p.cooldowns.forEach((action, time) -> { NativeCooldownMessage item = new NativeCooldownMessage(); item.action = action; item.readyAt = time; result.cooldowns.add(item); });
         Realm realm = world(p.realm, p.submap);
@@ -427,13 +510,13 @@ public class NativeAdventureService {
         for (NativeCombatEvent event : realm.events) if (event.id > player.eventCursor) result.events.add(event);
         player.eventCursor = eventSequence;
         if (!p.pendingRewards.isEmpty()) { result.rewards.addAll(rewards.drain(p)); player.statsAt = 0; refreshStats(player); }
-        for (int realmId = 0; realmId < REALMS.length; realmId++) for (int submap = 0; submap < 3; submap++) {
+        for (int realmId = 0; realmId < realmCount(); realmId++) for (int submap = 0; submap < 3; submap++) {
             int key = realmId * 3 + submap;
             int memories = 0;
             if (validSubmap(realmId, submap)) {
                 NativeSubmapProgress progress = submap == 0 ? null : p.submaps.get(realmId + "_" + submap);
                 memories = submap == 0 ? (p.memoryMask >>> (realmId * 3)) & 7 : progress == null ? 0 : progress.memoryMask & 7;
-                if (player.level >= requiredLevel(realmId, submap) && submapUnlocked(p, realmId, submap)) result.unlockedMapMask |= 1 << key;
+                if (NativeChapterCatalog.realmUnlocked(p, realmId, player.level) && submapUnlocked(p, realmId, submap)) result.unlockedMapMask |= 1 << key;
             }
             result.mapMemoryMasks.add(memories);
         }
@@ -487,11 +570,30 @@ public class NativeAdventureService {
         Quest quest = mongo.findById(id, Quest.class);
         if (quest == null) { quest = new Quest(); quest.setId(id); quest.setUserId(p.userId); quest.setQuestId("native_main_" + p.realm + suffix);
             quest.setQuestType(Quest.QuestType.MAIN); quest.setRequiredLevel(requiredLevel(p.realm, p.submap)); quest.setAcceptTime(clock.getAsLong()); quest.setRewards(List.of()); }
-        quest.setQuestName(p.submap == 0 ? TITLES[p.realm] : mapName(p.realm, p.submap)); quest.setDescription(story(p.realm, p.submap)); quest.setNpcId("qinghua");
+        quest.setQuestName(p.submap == 0 ? NativeChapterCatalog.name(NativeChapterCatalog.chapterOf(p.realm)) : mapName(p.realm, p.submap)); quest.setDescription(story(p.realm, p.submap)); quest.setNpcId("qinghua");
         int value = memoryCount(p) + (!hasEnemies(p.realm, p.submap) ? 0 : Math.min(4,kills(p)) + (bossDefeated(p) ? 1 : 0));
         quest.setCurrentProgress(value); quest.setTargetProgress(!hasEnemies(p.realm, p.submap) ? 3 : 8);
         quest.setStatus(treasureCollected(p) ? Quest.QuestStatus.REWARDED : Quest.QuestStatus.ACCEPTED);
         if (quest.getStatus() == Quest.QuestStatus.REWARDED) quest.setCompleteTime(clock.getAsLong());
+        mongo.save(quest);
+        projectChapterQuest(player);
+    }
+
+    /** 章节主线任务：跟随当前所在章节投影，进度 = 本章已开宝箱数，首通领取后归档。 */
+    private void projectChapterQuest(Player player) {
+        NativeAdventureProgress p = player.progress;
+        int chapter = NativeChapterCatalog.chapterOf(p.realm);
+        String id = "native_chapter_" + p.userId + "_" + chapter;
+        Quest quest = mongo.findById(id, Quest.class);
+        if (quest == null) { quest = new Quest(); quest.setId(id); quest.setUserId(p.userId); quest.setQuestId("native_chapter_" + chapter);
+            quest.setQuestType(Quest.QuestType.MAIN); quest.setRequiredLevel(NativeChapterCatalog.requiredLevel(chapter));
+            quest.setAcceptTime(clock.getAsLong()); quest.setRewards(List.of()); }
+        quest.setQuestName("主线 · " + NativeChapterCatalog.name(chapter)); quest.setDescription(NativeChapterCatalog.story(chapter)); quest.setNpcId("qinghua");
+        quest.setCurrentProgress(NativeChapterCatalog.chapterChests(p, chapter));
+        quest.setTargetProgress(NativeAdventureCatalog.submapCount(NativeChapterCatalog.realmOf(chapter)));
+        boolean rewarded = NativeChapterCatalog.cleared(p, chapter);
+        quest.setStatus(rewarded ? Quest.QuestStatus.REWARDED : Quest.QuestStatus.ACCEPTED);
+        if (rewarded) quest.setCompleteTime(clock.getAsLong());
         mongo.save(quest);
     }
 
@@ -534,7 +636,7 @@ public class NativeAdventureService {
         final Deque<NativeCombatEvent> events=new ArrayDeque<>();
         long lastTick;
         Realm(int id,int submap,long now) { this.id=id;this.submap=submap;lastTick=now;
-            if(hasEnemies(id,submap)) for(int i=0;i<5;i++) { Enemy enemy=new Enemy(id,submap,i,now); enemies.put(enemy.id,enemy); }
+            if(hasEnemies(id,submap)) for(int i=0;i<enemyCount(id);i++) { Enemy enemy=new Enemy(id,submap,i,now); enemies.put(enemy.id,enemy); }
         }
     }
     private static final class Enemy {
@@ -546,7 +648,7 @@ public class NativeAdventureService {
         int health,castStyle,cycle;
         long respawnAt,castEndsAt,readyAt,targetUserId;
         final Map<Long,Long> contributors=new HashMap<>();
-        Enemy(int realm,int submap,int index,long now) { id="realm-"+realm+(submap==0?"":"-submap-"+submap)+"-enemy-"+index;boss=index==4;
+        Enemy(int realm,int submap,int index,long now) { id="realm-"+realm+(submap==0?"":"-submap-"+submap)+"-enemy-"+index;boss=index==enemyCount(realm)-1;
             archetype=Math.abs(realm*3+submap+index)%4;name=boss?bossName(realm,submap):MONSTERS[archetype];
             x=spawnX=enemyX(realm,submap,index);z=spawnZ=enemyZ(realm,submap,index);
             health=maximum=boss?640+requiredLevel(realm,submap)*14:110+requiredLevel(realm,submap)*5;readyAt=now+1500;

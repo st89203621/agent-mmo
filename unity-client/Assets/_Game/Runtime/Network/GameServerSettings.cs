@@ -8,7 +8,7 @@ namespace Lunhui
     {
         public const string PreferenceKey = "Lunhui.Network.Servers.v1";
         public const string LegacyEndpointPreference = "Lunhui.Network.Endpoint";
-        public const string DefaultCompany = "ws://192.168.74.47:9200";
+        public const string DefaultCompany = "ws://192.168.74.47:10100/websocket";
         public const string DefaultHome = "ws://192.168.31.169:10100/websocket";
         public static readonly string[] Names = { "公司区服", "家里区服", "自定义" };
         public int Selected;
